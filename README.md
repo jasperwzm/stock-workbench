@@ -63,7 +63,7 @@ stock-workbench/
 ```bash
 npm ci
 npm run dev        # 本地开发（带 /stock-workbench/ 前缀）
-npm run check      # astro check
+npm run check      # tsc 类型检查（含 .astro，见 tsconfig.json 的 contentMappers）
 npm test           # vitest 纯函数 / 数据 / 配置测试
 npm run build      # 静态构建到 dist/
 npm run preview    # 预览构建产物
