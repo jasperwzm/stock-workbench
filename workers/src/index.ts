@@ -2,6 +2,7 @@ import type { Env, ExecutionContext, ScheduledController } from './env';
 import { applyCors, ApiError, assertAllowedOrigin, errorResponse, fromError, json, preflight } from './http';
 import { cleanupSessions } from './auth';
 import { handleLogin, handleLogout, handleMe } from './routes/auth';
+import { handleGetViews, handleSyncViews } from './routes/views';
 import {
   handleBookshelfSave,
   handleContentCatalog,
@@ -32,6 +33,14 @@ async function route(request: Request, env: Env): Promise<Response> {
     throw new ApiError(405, 'method_not_allowed', '该接口不支持这个请求方法');
   }
   if (path === '/api/content/delete') return handleContentDelete(request, env);
+  if (path === '/api/views') {
+    if (request.method === 'GET') return handleGetViews(request, env);
+    throw new ApiError(405, 'method_not_allowed', '该接口不支持这个请求方法');
+  }
+  if (path === '/api/views/sync') {
+    if (request.method === 'POST') return handleSyncViews(request, env);
+    throw new ApiError(405, 'method_not_allowed', '该接口不支持这个请求方法');
+  }
   if (path === '/api/bookshelf') {
     if (request.method === 'GET') return handleGetBookshelf(request, env);
     if (request.method === 'PUT') return handleBookshelfSave(request, env);
