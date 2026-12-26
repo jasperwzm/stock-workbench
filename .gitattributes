@@ -1,0 +1,12 @@
+# 统一按文本处理 Markdown / 配置，行尾归一为 LF（Windows 清稿也不至于整文件 diff）
+* text=auto eol=lf
+
+# 二进制数据不参与 diff
+*.parquet binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.xlsx binary
+*.pdf binary
