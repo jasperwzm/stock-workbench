@@ -154,6 +154,11 @@ test('复盘写作：草稿落本机、预览脚本隔离、保存后清草稿�
     .toContain(draftBody);
 
   // 桌面宽度下左右并排：预览 iframe 有 sandbox=""，脚本不能执行（也无法碰到父页面）。
+  const csp = await page.locator('meta[http-equiv="content-security-policy"]').getAttribute('content');
+  expect(csp).toContain("script-src 'self'");
+  const scriptDirective = csp?.split(';').find((part) => part.trim().startsWith('script-src')) ?? '';
+  expect(scriptDirective).not.toContain("'unsafe-inline'");
+
   const preview = page.locator('iframe[title="Markdown 预览"]');
   await expect(preview).toHaveAttribute('sandbox', '');
   const frame = page.frameLocator('iframe[title="Markdown 预览"]');

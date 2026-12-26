@@ -10,10 +10,6 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -45,6 +41,9 @@ jobs:
 
       - name: Build
         run: pnpm build
+        env:
+          # Worker 的默认域名；在仓库 Settings → Variables 里设置。为空时写作台会按同源 /api 处理。
+          PUBLIC_API_BASE: ${{ vars.PUBLIC_API_BASE }}
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -61,8 +60,31 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || 'https://jasperwzm.github.io/stock-workbench/' }}
+    # 只串行「部署」，不串行「构建」：D16 下每次自动保存的提交都会触发构建；
+    # 构建完成后如果 main 已经有更新的提交，就跳过这次部署，避免旧构建盖回新版本。
+    # 这样所有提交都得到一次构建，最终公开页面始终来自最新 main。
+    concurrency:
+      group: github-pages-deploy
+      cancel-in-progress: false
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Is this still the latest main?
+        id: latest
+        run: |
+          git fetch origin main --depth=1
+          latest="$(git rev-parse origin/main)"
+          echo "latest=$latest"
+          echo "current=$GITHUB_SHA"
+          if [ "$latest" != "$GITHUB_SHA" ]; then
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Deploy to GitHub Pages
+        if: steps.latest.outputs.stale != 'true'
         id: deployment
         uses: actions/deploy-pages@v4
