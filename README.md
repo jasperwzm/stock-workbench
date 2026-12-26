@@ -2,7 +2,7 @@
 
 个人自用的股票投研工作台，公网地址（上线后）：<https://jasperwzm.github.io/stock-workbench/>
 
-> 当前状态：**一期静态站已实现**——等待推送到 main 后由 GitHub Actions 发布到 GitHub Pages。
+> 当前状态：**一期已上线** · <https://jasperwzm.github.io/stock-workbench/>
 
 ## 文档
 
@@ -17,7 +17,7 @@
 
 | 阶段 | 内容 | 状态 |
 | --- | --- | --- |
-| 一期 | 纯静态站上线（Astro + React 岛 + ECharts 本地打包，GitHub Pages） | 已实现 · 待部署 |
+| 一期 | 纯静态站上线（Astro + React 岛 + ECharts 本地打包，GitHub Pages） | 已上线 |
 | 二期 | 写作在线编辑 / 新建 / 保存，筛选台视图云端同步，数据自动更新，备份与恢复 | 未开始 |
 | 三期 | 策略配置、回测与调参、选股扫描器、候选池、成交导入、组合跟踪、站内提醒 | 未开始 |
 | 四期 | 盘中实时行情、微信推送、AI 解读、港美股 / 更多指数、移动端图表增强 | 未开始 |
