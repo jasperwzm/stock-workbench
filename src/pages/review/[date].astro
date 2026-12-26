@@ -4,6 +4,7 @@ import Breadcrumbs from '../../components/Breadcrumbs.astro';
 import PrevNext from '../../components/PrevNext.astro';
 import { getReviewNeighbors, getReviews } from '../../lib/content';
 import { renderMarkdown } from '../../lib/markdown';
+import { withBase } from '../../lib/path';
 
 export function getStaticPaths() {
   return getReviews().map((review) => {
@@ -23,6 +24,12 @@ const label = (r: { date: string; subtitle?: string }) => `${r.date}${r.subtitle
       <p class="text-[0.72rem] leading-[1.5] font-bold tracking-[0.16em] text-gold-strong uppercase">复盘与计划</p>
       <h1 class="mt-[0.45rem] mb-[0.6rem] text-[clamp(1.95rem,4.6vw,2.75rem)] leading-[1.25] max-md:text-[clamp(1.85rem,8vw,2.4rem)]">{review.subtitle ?? '复盘与计划'}</h1>
       <p class="font-mono text-[0.76rem] tracking-[0.01em] text-muted"><time datetime={review.date}>{review.date}</time></p>
+      <a
+        class="btn btn--outline btn--small mt-3 inline-flex min-h-11"
+        href={`${withBase('/write/')}?kind=review&path=${encodeURIComponent(`content/review/${review.date}.md`)}`}
+      >
+        编辑这篇
+      </a>
     </header>
     <div class="prose" set:html={renderMarkdown(review.body)} />
     <PrevNext

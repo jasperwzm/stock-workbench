@@ -1,0 +1,8 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import WritingDesk from '../../islands/WritingDesk';
+---
+
+<BaseLayout title="写作台" description="站内写作台：Markdown 草稿、预览并保存到仓库。">
+  <WritingDesk client:load />
+</BaseLayout>
