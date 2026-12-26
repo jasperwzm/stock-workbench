@@ -119,6 +119,7 @@ interface LocationTarget {
   path: string | null;
   draftId: string | null;
   date: string | null;
+  book: string | null;
 }
 
 function makeOpId(): string {
@@ -154,8 +155,10 @@ function formFromRaw(
   return formFromContent(kind, fields, scanned.body, path);
 }
 
-function newBaselineForm(kind: FileKind, date: string): WritingForm {
-  return emptyForm(kind, date, date);
+function newBaselineForm(kind: FileKind, date: string, book: string | null = null): WritingForm {
+  const form = emptyForm(kind, date, date);
+  if (kind === 'notes' && book) form.book = book;
+  return form;
 }
 
 function writeUrlForEdit(kind: FileKind, path: string): string {
@@ -770,7 +773,7 @@ export default function WritingDesk() {
     const fallbackToday = catalogValue?.today ?? todayShanghai();
     const date = t.date || fallbackToday;
     if (d && d.kind === t.kind && d.mode === 'new') {
-      const baseline = newBaselineForm(t.kind, d.form.date || date);
+      const baseline = newBaselineForm(t.kind, d.form.date || date, t.book);
       const next: Core = {
         kind: t.kind,
         mode: 'new',
@@ -833,7 +836,7 @@ export default function WritingDesk() {
         return;
       }
     }
-    const form = newBaselineForm(t.kind, date);
+    const form = newBaselineForm(t.kind, date, t.book);
     const next: Core = {
       kind: t.kind,
       mode: 'new',
@@ -1061,7 +1064,7 @@ export default function WritingDesk() {
         applyAuth({ ...authRef.current, loading: false });
         return () => mq.removeEventListener('change', onMq);
       }
-      parsed = { kind, mode: 'edit', path: info.path, draftId: null, date: null };
+      parsed = { kind, mode: 'edit', path: info.path, draftId: null, date: null, book: null };
     } else {
       let draftId = params.get('draftId');
       if (!draftId) {
@@ -1074,6 +1077,7 @@ export default function WritingDesk() {
         path: null,
         draftId,
         date: params.get('date') && /^\d{4}-\d{2}-\d{2}$/.test(params.get('date')!) ? params.get('date') : null,
+        book: params.get('book')?.slice(0, 80) || null,
       };
     }
     setTarget(parsed);
@@ -1149,6 +1153,17 @@ export default function WritingDesk() {
   // ---------- 渲染 ----------
   const goBack = withBase(LIST_PATHS[core?.kind ?? target?.kind ?? 'review']);
   const kindLabel = core?.kind ? KIND_LABELS[core.kind] : target?.kind ? KIND_LABELS[target.kind] : '写作台';
+  const pathParts = core?.path ? (parseContentPath(core.path)?.parts ?? {}) : {};
+  const noteBookOptions = catalog
+    ? Array.from(
+        new Set(
+          catalog.paths
+            .filter((path) => path.startsWith('content/notes/'))
+            .map((path) => /^content\/notes\/([^/]+)\//.exec(path)?.[1] ?? '')
+            .filter(Boolean),
+        ),
+      ).sort((a, b) => a.localeCompare(b, 'zh-CN'))
+    : [];
 
   const statusBlock = (() => {
     if (!core) return null;
@@ -1343,21 +1358,7 @@ export default function WritingDesk() {
         </section>
       )}
 
-      {!unsupported && core && core.kind !== 'review' && !deleted && !acceptedRemoteDelete && (
-        <section className="rounded-card border border-line bg-surface p-5 shadow-card">
-          <h2 className="font-serif text-[1.35rem]">这一栏的在线编辑器正在接入</h2>
-          <p className="mt-2 text-[0.9rem] leading-[1.8] text-ink-soft">
-            目前可以先使用复盘编辑器。随笔、读书笔记、技术分析与书单的编辑器会在接下来的阶段二提交里逐栏补齐；本机草稿仍会保留，不会丢。
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <a className="btn btn--primary min-h-11" href={goBack}>
-              返回列表
-            </a>
-          </div>
-        </section>
-      )}
-
-      {!unsupported && core && core.kind === 'review' && !deleted && !acceptedRemoteDelete && (
+      {!unsupported && core && !deleted && !acceptedRemoteDelete && (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-line bg-surface px-4 py-3 text-[0.84rem] text-ink-soft shadow-card">
             <span role="status" aria-live="polite" data-editor-status>
@@ -1421,8 +1422,8 @@ export default function WritingDesk() {
             </div>
           )}
 
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 max-md:grid-cols-1">
-            <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="grid min-w-0 flex-1 grid-cols-2 gap-3 max-md:grid-cols-1">
               {core.kind === 'review' && (
                 <>
                   {core.mode === 'new' ? (
@@ -1440,7 +1441,7 @@ export default function WritingDesk() {
                     <div className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                       日期
                       <span className="flex min-h-11 items-center rounded-[10px] border border-line-soft bg-surface-soft px-3 font-mono text-[0.9rem]">
-                        {parseContentPath(core.path ?? '')?.parts.date ?? '—'}
+                        {pathParts.date ?? '—'}
                       </span>
                     </div>
                   )}
@@ -1457,18 +1458,199 @@ export default function WritingDesk() {
                   </label>
                 </>
               )}
+
+              {core.kind === 'essays' && (
+                <>
+                  {core.mode === 'new' ? (
+                    <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
+                      日期
+                      <input
+                        className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                        type="date"
+                        value={core.form.date}
+                        onChange={(event) => updateForm({ date: event.target.value })}
+                        aria-label="随笔日期"
+                      />
+                    </label>
+                  ) : (
+                    <div className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
+                      日期
+                      <span className="flex min-h-11 items-center rounded-[10px] border border-line-soft bg-surface-soft px-3 font-mono text-[0.9rem]">
+                        {pathParts.date ?? '—'}
+                      </span>
+                    </div>
+                  )}
+                  <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
+                    {core.mode === 'new' ? '标题（可选）' : '显示标题（可选，写入 frontmatter）'}
+                    <input
+                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      type="text"
+                      maxLength={200}
+                      value={core.form.title}
+                      onChange={(event) => updateForm({ title: event.target.value })}
+                      placeholder={
+                        core.mode === 'new'
+                          ? '留空为无题随笔；有标题会成为文件名的一部分'
+                          : `留空时页面显示文件名：${pathParts.slug || '未命名'}；不会改文件名`
+                      }
+                    />
+                  </label>
+                </>
+              )}
+
+              {core.kind === 'notes' && core.mode === 'new' && (
+                <>
+                  <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
+                    书名 *
+                    <input
+                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      type="text"
+                      list="write-note-books"
+                      maxLength={60}
+                      value={core.form.book}
+                      onChange={(event) => updateForm({ book: event.target.value })}
+                      placeholder="选择已有书名，或填写新书名"
+                      aria-label="书名"
+                    />
+                    <datalist id="write-note-books">
+                      {noteBookOptions.map((book) => (
+                        <option key={book} value={book} />
+                      ))}
+                    </datalist>
+                  </label>
+                  <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
+                    篇名 *
+                    <input
+                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      type="text"
+                      maxLength={60}
+                      value={core.form.name}
+                      onChange={(event) => updateForm({ name: event.target.value })}
+                      placeholder="会成为文件名，例如 03-篇名.md"
+                      aria-label="篇名"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
+                    作者（可选）
+                    <input
+                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      type="text"
+                      maxLength={120}
+                      value={core.form.author}
+                      onChange={(event) => updateForm({ author: event.target.value })}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
+                    顺序前缀（可选，1–3 位数字）
+                    <input
+                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={3}
+                      value={core.form.orderPrefix}
+                      onChange={(event) => updateForm({ orderPrefix: event.target.value })}
+                      placeholder="例如 3 → 03-篇名.md；留空则篇名.md"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
+                    显示标题（可选）
+                    <input
+                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      type="text"
+                      maxLength={200}
+                      value={core.form.title}
+                      onChange={(event) => updateForm({ title: event.target.value })}
+                      placeholder="留空时页面显示篇名"
+                    />
+                  </label>
+                </>
+              )}
+
+              {core.kind === 'notes' && core.mode === 'edit' && (
+                <>
+                  <div className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
+                    书名
+                    <span className="flex min-h-11 items-center rounded-[10px] border border-line-soft bg-surface-soft px-3 font-mono text-[0.9rem]">
+                      {pathParts.book ?? '—'}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
+                    篇名
+                    <span className="flex min-h-11 items-center rounded-[10px] border border-line-soft bg-surface-soft px-3 font-mono text-[0.9rem]">
+                      {pathParts.entry ?? '—'}
+                    </span>
+                  </div>
+                  <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
+                    显示标题（可选）
+                    <input
+                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      type="text"
+                      maxLength={200}
+                      value={core.form.title}
+                      onChange={(event) => updateForm({ title: event.target.value })}
+                      placeholder={`留空时页面显示篇名：${pathParts.entry || '—'}；不会改书名或篇名`}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
+                    作者（可选）
+                    <input
+                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      type="text"
+                      maxLength={120}
+                      value={core.form.author}
+                      onChange={(event) => updateForm({ author: event.target.value })}
+                    />
+                  </label>
+                </>
+              )}
+
+              {core.kind === 'tech' && (
+                <>
+                  {core.mode === 'new' ? (
+                    <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
+                      主题名 *
+                      <input
+                        className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                        type="text"
+                        maxLength={60}
+                        value={core.form.topic}
+                        onChange={(event) => updateForm({ topic: event.target.value })}
+                        placeholder="会成为文件名，例如 均线.md"
+                        aria-label="主题名"
+                      />
+                    </label>
+                  ) : (
+                    <div className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
+                      主题
+                      <span className="flex min-h-11 items-center rounded-[10px] border border-line-soft bg-surface-soft px-3 font-mono text-[0.9rem]">
+                        {pathParts.topic ?? '—'}
+                      </span>
+                    </div>
+                  )}
+                  <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
+                    排序 order（可选，整数）
+                    <input
+                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      type="text"
+                      inputMode="numeric"
+                      value={core.form.order}
+                      onChange={(event) => updateForm({ order: event.target.value })}
+                      placeholder="数字越小越靠前；留空按文件名"
+                      aria-label="排序 order"
+                    />
+                  </label>
+                </>
+              )}
             </div>
             {core.mode === 'edit' && (
-              <div className="flex items-end justify-end">
-                <button
-                  className="btn btn--danger min-h-11"
-                  type="button"
-                  disabled={saving || deleteBusy}
-                  onClick={() => setConfirmDelete(true)}
-                >
-                  删除这篇
-                </button>
-              </div>
+              <button
+                className="btn btn--danger min-h-11"
+                type="button"
+                disabled={saving || deleteBusy}
+                onClick={() => setConfirmDelete(true)}
+              >
+                删除这篇
+              </button>
             )}
           </div>
 

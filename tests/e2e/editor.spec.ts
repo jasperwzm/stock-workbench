@@ -80,15 +80,26 @@ async function routeApi(page: Page, state: ApiState): Promise<void> {
         );
       }
       const isUpdate = typeof body.path === 'string';
-      const target = isUpdate ? body.path : 'content/review/2026-12-27.md';
+      let target = isUpdate ? body.path : 'content/review/2026-12-27.md';
+      if (!isUpdate) {
+        if (body.kind === 'essays') {
+          const slug = String(body.fields?.title ?? '').trim();
+          target = `content/essays/${body.create.date}${slug ? `-${slug}` : ''}.md`;
+        } else if (body.kind === 'notes') {
+          const prefix = body.create.orderPrefix ? `${String(body.create.orderPrefix).padStart(2, '0')}-` : '';
+          target = `content/notes/${body.create.book}/${prefix}${body.create.name}.md`;
+        } else if (body.kind === 'tech') {
+          target = `content/tech/${body.create.topic}.md`;
+        }
+      }
       return fulfill({
         ok: true,
-        kind: 'review',
+        kind: body.kind,
         path: target,
         sha: state.successSha,
         action: isUpdate ? 'update' : 'create',
         committed: true,
-        commitMessage: 'web: 复盘 2026-12-26',
+        commitMessage: 'web: 测试保存',
       });
     }
     return fulfill({ ok: false, error: { code: 'not_found', message: `mock 未处理 ${path}` } }, 404);
@@ -184,4 +195,62 @@ test('编辑冲突：远端更新后暂停自动保存，二次确认覆盖时�
   expect(state.putCalls[0].sha).toBe('a'.repeat(40));
   expect(state.putCalls[1].sha).toBe('b'.repeat(40));
   expect(state.putCalls[1].body).toBe('\n我的新正文\n');
+});
+
+test('随笔 / 读书笔记 / 技术分析的新建表单发出各自的载荷', async ({ page }) => {
+  const state = makeState();
+  state.catalog = ['content/notes/示例书/01-旧篇.md'];
+  await routeApi(page, state);
+
+  // 随笔：标题进入文件名（由服务端实现）与 frontmatter。
+  await page.goto('/stock-workbench/write/?kind=essays&new=1&date=2026-12-27');
+  await expect(page.getByLabel('Markdown 正文')).toBeVisible();
+  await page.getByLabel('标题（可选）').fill('慢慢来');
+  await page.getByLabel('Markdown 正文').fill('随笔正文');
+  await page.getByRole('button', { name: '保存到仓库' }).click();
+  await expect(page.locator('[data-editor-status]')).toContainText('已保存到仓库');
+  expect(state.putCalls[0]).toMatchObject({
+    kind: 'essays',
+    create: { date: '2026-12-27' },
+    fields: { title: '慢慢来' },
+    body: '随笔正文',
+  });
+  await expect(page).toHaveURL(/kind=essays&path=content%2Fessays%2F2026-12-27-/);
+
+  // 读书笔记：书名可从已有书目录预填（URL 的 book 参数），datalist 不含未选中的书。
+  await page.goto(
+    '/stock-workbench/write/?kind=notes&new=1&book=' + encodeURIComponent('示例书'),
+  );
+  const bookInput = page.getByLabel('书名');
+  await expect(bookInput).toHaveValue('示例书');
+  await expect(page.locator('#write-note-books option')).toHaveAttribute('value', '示例书');
+  await page.getByLabel('篇名').fill('新篇');
+  await page.getByLabel('作者（可选）').fill('我');
+  await page.getByLabel('顺序前缀（可选，1–3 位数字）').fill('3');
+  await page.getByLabel('显示标题（可选）').fill('新篇显示标题');
+  await page.getByLabel('Markdown 正文').fill('笔记正文');
+  await page.getByRole('button', { name: '保存到仓库' }).click();
+  await expect(page.locator('[data-editor-status]')).toContainText('已保存到仓库');
+  expect(state.putCalls[1]).toMatchObject({
+    kind: 'notes',
+    create: { book: '示例书', name: '新篇', orderPrefix: '3' },
+    fields: { title: '新篇显示标题', author: '我' },
+    body: '笔记正文',
+  });
+  await expect(page).toHaveURL(/kind=notes&path=content%2Fnotes%2F/);
+
+  // 技术分析：主题名是文件名，order 以数字提交。
+  await page.goto('/stock-workbench/write/?kind=tech&new=1');
+  await page.getByLabel('主题名').fill('成交量');
+  await page.getByLabel('排序 order').fill('2');
+  await page.getByLabel('Markdown 正文').fill('技术分析正文');
+  await page.getByRole('button', { name: '保存到仓库' }).click();
+  await expect(page.locator('[data-editor-status]')).toContainText('已保存到仓库');
+  expect(state.putCalls[2]).toMatchObject({
+    kind: 'tech',
+    create: { topic: '成交量' },
+    fields: { order: 2 },
+    body: '技术分析正文',
+  });
+  await expect(page).toHaveURL(/kind=tech&path=content%2Ftech%2F/);
 });

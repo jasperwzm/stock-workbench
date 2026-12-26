@@ -19,7 +19,14 @@ const { book } = Astro.props;
       eyebrow="读书笔记 · 单本书"
       title={`《${book.book}》`}
       lead={`${book.author ?? '未署名'} · 共 ${book.count} 篇 · 最近更新 ${book.updated || '—'}`}
-    />
+    >
+      <a
+        class="btn btn--primary mt-3 inline-flex min-h-11"
+        href={`${withBase('/write/')}?kind=notes&new=1&book=${encodeURIComponent(book.book)}`}
+      >
+        写这本书的读书笔记
+      </a>
+    </PageIntro>
 
     <ol class="grid list-none gap-[0.45rem] p-0">
       {

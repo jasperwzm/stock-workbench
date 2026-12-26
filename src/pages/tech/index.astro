@@ -4,6 +4,7 @@ import Breadcrumbs from '../../components/Breadcrumbs.astro';
 import PageIntro from '../../components/PageIntro.astro';
 import EmptyState from '../../components/EmptyState.astro';
 import { getTechEntries } from '../../lib/content';
+import { withBase } from '../../lib/path';
 
 const entries = getTechEntries();
 ---
@@ -17,6 +18,9 @@ const entries = getTechEntries();
       lead="把自己积累的概念、规则、心得，一个主题一个 Markdown。一期平铺，按 order / 文件名排列。"
     >
       <p class="mt-[0.9rem] text-[0.82rem] tracking-[0.01em] text-muted">共 {entries.length} 个主题</p>
+      <a class="btn btn--primary mt-3 inline-flex min-h-11" href={`${withBase('/write/')}?kind=tech&new=1`}>
+        新建技术分析主题
+      </a>
     </PageIntro>
 
     {

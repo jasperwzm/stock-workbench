@@ -3,6 +3,7 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 import Breadcrumbs from '../../../components/Breadcrumbs.astro';
 import { getNoteBooks } from '../../../lib/content';
 import { renderMarkdown } from '../../../lib/markdown';
+import { withBase } from '../../../lib/path';
 
 export function getStaticPaths() {
   return getNoteBooks().flatMap((book) =>
@@ -23,10 +24,22 @@ const { book, entry } = Astro.props;
       <p class="text-[0.72rem] leading-[1.5] font-bold tracking-[0.16em] text-gold-strong uppercase">读书笔记 · 《{book.book}》</p>
       <h1 class="mt-[0.45rem] mb-[0.6rem] text-[clamp(1.95rem,4.6vw,2.75rem)] leading-[1.25] max-md:text-[clamp(1.85rem,8vw,2.4rem)]">{entry.title}</h1>
       <p class="font-mono text-[0.76rem] tracking-[0.01em] text-muted">{book.author ?? '未署名'} · 最近更新 {entry.updated || '—'}</p>
+      <a
+        class="btn btn--outline btn--small mt-3 inline-flex min-h-11"
+        href={`${withBase('/write/')}?kind=notes&path=${encodeURIComponent(`content/notes/${book.book}/${entry.slug}.md`)}`}
+      >
+        编辑这篇
+      </a>
     </header>
     <div class="prose" set:html={renderMarkdown(entry.body)} />
     <div class="mt-[2.4rem] flex flex-wrap gap-[0.7rem] border-t border-line-soft pt-6">
       <a class="btn btn--primary min-h-11" href={book.href}>← 返回本书</a>
+      <a
+        class="btn btn--outline min-h-11"
+        href={`${withBase('/write/')}?kind=notes&new=1&book=${encodeURIComponent(book.book)}`}
+      >
+        写这本书的新笔记
+      </a>
     </div>
   </article>
 </BaseLayout>
