@@ -1,0 +1,141 @@
+/* ==========================================================================
+   Tailwind CSS 4 接入层
+
+   显式引入三层：theme（设计令牌）、base（preflight 重置）、utilities（工具类）。
+   preflight 在 @layer base 里，global.css 的规则未分层、优先级更高，
+   因此既有样式会覆盖 preflight；被 preflight 重置为「UA 默认值」的少数基础标签
+   在本文件末尾 @layer base 里补回（见「preflight 补偿」）。
+
+   下面的设计令牌全部指回 global.css 的 :root 变量，单一来源仍是 global.css。
+   命名建议：
+     - 自造名称（paper / card / chip / page）避免占用 Tailwind 内置语义
+     - 字体沿用全局已有的 --font-sans / --font-serif / --font-mono（Tailwind 同命名空间，直接可用）
+   ========================================================================== */
+
+/* 层顺序：components（如 .btn）必须排在 utilities 之前，工具类才能覆盖组件类。
+   该声明要放在 @import 之前，否则 Tailwind 会按 import 顺序先定下 theme/base/utilities。 */
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+/* 关闭自动扫描，只扫真正写类名的目录：
+   否则 content/、docs/ 里的散文词（如 grid、hidden、static）也会生成对应的工具类。 */
+@source "../pages";
+@source "../components";
+@source "../layouts";
+@source "../islands";
+
+@theme {
+  /* ---------- 配色 ---------- */
+  --color-paper: var(--bg);
+  --color-paper-deep: var(--bg-deep);
+  --color-surface: var(--surface);
+  --color-surface-soft: var(--surface-soft);
+  --color-surface-gold: var(--surface-gold);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-gold: var(--gold);
+  --color-gold-strong: var(--gold-strong);
+  --color-gold-soft: var(--gold-soft);
+  --color-gold-line: var(--gold-line);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-up-bg: var(--up-bg);
+  --color-down-bg: var(--down-bg);
+
+  /* ---------- 圆角 / 阴影（避开 Tailwind 内置的 --radius-sm / --shadow） ---------- */
+  --radius-card: var(--radius);
+  --radius-chip: var(--radius-sm);
+  --radius-pill: 999px;
+  --shadow-card: var(--shadow);
+
+  /* ---------- 版心宽度 ---------- */
+  --container-page: var(--maxw);
+
+  /* ---------- 断点 ----------
+     Tailwind 的 max-* 变体是开区间（width < 断点），而原样式是 @media (max-width: N)
+     闭区间；加 0.02px 让 max-tab ≈ (max-width: 900px)、max-desk ≈ (max-width: 1024px)。
+     默认 md 为 768px，max-md 即 (max-width: 767px)，与原样式一致。 */
+  --breakpoint-tab: 900.02px;
+  --breakpoint-desk: 1024.02px;
+
+  /* ---------- 动画 ---------- */
+  --animate-drawer-in: drawer-in 0.22s ease-out;
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(22px);
+    opacity: 0.5;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* 版心：width min(calc(100% - 3rem), 1200px) + 居中；手机端左右各让 1rem */
+@utility wrap {
+  width: min(calc(100% - 3rem), var(--maxw));
+  margin-inline: auto;
+  @media (width < 768px) {
+    width: min(calc(100% - 2rem), var(--maxw));
+  }
+}
+
+/* ==========================================================================
+   preflight 补偿
+   preflight 把下列基础标签重置成「无浏览器默认样式」，但本项目既有页面依赖它们的
+   UA 默认表现，这里在 base 层补回（global.css 的未分层规则仍优先）。
+   ========================================================================== */
+
+@layer base {
+  /* 链接默认带下划线；.btn / .category-card 等已各自写 text-decoration: none */
+  a {
+    text-decoration-line: underline;
+  }
+
+  /* 标题的字号与字重（浏览器默认：2em / 1.5em / 1.17em / 1em / 0.83em / 0.67em） */
+  h1 {
+    font-size: 2em;
+  }
+  h2 {
+    font-size: 1.5em;
+  }
+  h3 {
+    font-size: 1.17em;
+  }
+  h4 {
+    font-size: 1em;
+    font-weight: bold;
+  }
+  h5 {
+    font-size: 0.83em;
+    font-weight: bold;
+  }
+  h6 {
+    font-size: 0.67em;
+    font-weight: bold;
+  }
+
+  /* 列表符号：已写 list-style: none 的导航/卡片列表不受影响 */
+  ul {
+    list-style: disc;
+  }
+  ul ul {
+    list-style: circle;
+  }
+  ul ul ul {
+    list-style: square;
+  }
+  ol {
+    list-style: decimal;
+  }
+}
+

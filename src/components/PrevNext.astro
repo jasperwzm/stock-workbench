@@ -12,25 +12,25 @@ interface Props {
 const { previous, next, previousLabel = '上一篇', nextLabel = '下一篇' } = Astro.props;
 ---
 
-<nav class="prev-next" aria-label="上下篇">
+<nav class="prev-next mt-[2.4rem] grid grid-cols-2 gap-[0.8rem] border-t border-line-soft pt-[1.35rem] max-md:gap-[0.5rem]" aria-label="上下篇">
   {
     previous ? (
-      <a class="prev-next__link" href={previous.href} rel="prev">
-        <span class="prev-next__eyebrow">← {previousLabel}</span>
-        <span class="prev-next__title">{previous.label}</span>
+      <a class="flex min-h-[86px] flex-col gap-[0.25rem] rounded-[14px] border border-line bg-surface px-4 py-[0.9rem] no-underline hover:border-gold-line hover:bg-surface-gold hover:text-ink max-md:px-[0.75rem] max-md:py-[0.8rem]" href={previous.href} rel="prev">
+        <span class="text-[0.72rem] font-bold tracking-[0.04em] text-gold-strong max-md:text-[0.68rem]">← {previousLabel}</span>
+        <span class="text-[0.86rem] leading-[1.55] wrap-anywhere max-md:text-[0.78rem]">{previous.label}</span>
       </a>
     ) : (
-      <span class="prev-next__empty">已经是第一篇</span>
+      <span class="grid min-h-[86px] place-items-center rounded-[14px] border border-dashed border-line px-4 py-[0.9rem] text-center text-[0.78rem] text-faint">已经是第一篇</span>
     )
   }
   {
     next ? (
-      <a class="prev-next__link prev-next__link--next" href={next.href} rel="next">
-        <span class="prev-next__eyebrow">{nextLabel} →</span>
-        <span class="prev-next__title">{next.label}</span>
+      <a class="flex min-h-[86px] flex-col items-end gap-[0.25rem] rounded-[14px] border border-line bg-surface px-4 py-[0.9rem] text-right no-underline hover:border-gold-line hover:bg-surface-gold hover:text-ink max-md:px-[0.75rem] max-md:py-[0.8rem]" href={next.href} rel="next">
+        <span class="text-[0.72rem] font-bold tracking-[0.04em] text-gold-strong max-md:text-[0.68rem]">{nextLabel} →</span>
+        <span class="text-[0.86rem] leading-[1.55] wrap-anywhere max-md:text-[0.78rem]">{next.label}</span>
       </a>
     ) : (
-      <span class="prev-next__empty prev-next__empty--next">已经是最后一篇</span>
+      <span class="grid min-h-[86px] place-items-center rounded-[14px] border border-dashed border-line px-4 py-[0.9rem] text-center text-[0.78rem] text-faint">已经是最后一篇</span>
     )
   }
 </nav>

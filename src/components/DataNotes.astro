@@ -12,36 +12,36 @@ const { methods, source, sourceUrl, cutoff, scopeNotes = [], idSuffix = 'data' }
 const headingId = `data-notes-${idSuffix}`;
 ---
 
-<section class="data-notes" aria-labelledby={headingId}>
-  <div class="data-notes__head">
-    <p class="eyebrow">口径与来源</p>
-    <h2 id={headingId} class="section-title">数据说明</h2>
+<section class="mt-[2.6rem] border-t border-line pt-[1.6rem]" aria-labelledby={headingId}>
+  <div>
+    <p class="text-[0.72rem] leading-[1.5] font-bold tracking-[0.16em] text-gold-strong uppercase">口径与来源</p>
+    <h2 id={headingId} class="text-[1.45rem]">数据说明</h2>
   </div>
-  <ul class="method-list">
+  <ul class="mt-[0.8rem] pl-[1.15em] text-[0.85rem] leading-[1.85] text-ink-soft">
     {methods.map((m) => <li>{m}</li>)}
   </ul>
   {scopeNotes.length > 0 && (
-    <ul class="scope-list">
+    <ul class="mt-[0.4rem] pl-[1.15em] text-[0.78rem] leading-[1.8] text-muted">
       {scopeNotes.map((note) => <li>{note}</li>)}
     </ul>
   )}
-  <dl class="data-freshness">
-    <div>
-      <dt>数据来源</dt>
-      <dd>
+  <dl class="data-freshness mt-[1.1rem] grid grid-cols-3 gap-[0.65rem] max-md:grid-cols-1">
+    <div class="rounded-xl border border-line-soft bg-[rgba(255,253,248,0.66)] px-[0.95rem] py-[0.8rem]">
+      <dt class="text-[0.68rem] tracking-[0.04em] text-muted">数据来源</dt>
+      <dd class="mt-1 text-[0.78rem] leading-[1.7] wrap-anywhere">
         {source}
         {sourceUrl && (
-          <a href={sourceUrl} target="_blank" rel="noopener noreferrer">查看来源 ↗</a>
+          <a class="ml-[0.4rem] inline-block text-[0.72rem] text-gold-strong" href={sourceUrl} target="_blank" rel="noopener noreferrer">查看来源 ↗</a>
         )}
       </dd>
     </div>
-    <div>
-      <dt>数据截止 / 更新时间</dt>
-      <dd>{cutoff === '—' ? '尚未接入' : cutoff}</dd>
+    <div class="rounded-xl border border-line-soft bg-[rgba(255,253,248,0.66)] px-[0.95rem] py-[0.8rem]">
+      <dt class="text-[0.68rem] tracking-[0.04em] text-muted">数据截止 / 更新时间</dt>
+      <dd class="mt-1 text-[0.78rem] leading-[1.7] wrap-anywhere">{cutoff === '—' ? '尚未接入' : cutoff}</dd>
     </div>
-    <div>
-      <dt>更新方式</dt>
-      <dd>一期 · 手工快照</dd>
+    <div class="rounded-xl border border-line-soft bg-[rgba(255,253,248,0.66)] px-[0.95rem] py-[0.8rem]">
+      <dt class="text-[0.68rem] tracking-[0.04em] text-muted">更新方式</dt>
+      <dd class="mt-1 text-[0.78rem] leading-[1.7] wrap-anywhere">一期 · 手工快照</dd>
     </div>
   </dl>
 </section>

@@ -46,7 +46,7 @@ export default function EChart({ option, ariaLabel, className = '', onReady }: E
     chartRef.current?.setOption(option, { notMerge: true });
   }, [option]);
 
-  return <div ref={ref} className={`echart ${className}`.trim()} role="img" aria-label={ariaLabel} />;
+  return <div ref={ref} className={`echart w-full ${className}`.trim()} role="img" aria-label={ariaLabel} />;
 }
 
 /** 从已经挂载的 EChart 容器中取 PNG data URL（用于「导出 PNG」）。 */

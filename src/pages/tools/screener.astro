@@ -15,23 +15,23 @@ const snapshots = {
 ---
 
 <BaseLayout title="指数均线年度筛选台" description="指数均线年度筛选台：上证指数、创业板指 MA / EMA 条件，年度满足天数统计。">
-  <div class="wrap page">
+  <div class="wrap pt-8 max-md:pt-5">
     <Breadcrumbs items={[{ label: '工具' }, { label: '筛选台' }]} />
     <PageIntro
       eyebrow="工具 · 筛选台"
       title="指数均线年度筛选台"
       lead="上证指数 · 创业板指。勾选均线，写下条件，看看每年有多少个交易日满足它。"
     >
-      <p class="collection-meta">
+      <p class="mt-[0.9rem] text-[0.82rem] tracking-[0.01em] text-muted">
         数据截止 {manifest.dataCutoff} · 上证指数 {snapshots.sh.rowCount.toLocaleString('zh-CN')} 行 · 创业板指 {snapshots.sz.rowCount.toLocaleString('zh-CN')} 行
       </p>
     </PageIntro>
 
     <ScreenerIsland client:load snapshots={snapshots} cutoff={manifest.dataCutoff} />
 
-    <details class="help-details">
-      <summary>口径提示 · 怎么读这张图</summary>
-      <ul>
+    <details class="mt-6 rounded-chip border border-line bg-[rgba(255,253,248,0.55)] px-4 py-[0.76rem] text-[0.83rem] text-ink-soft">
+      <summary class="cursor-pointer font-semibold text-gold-strong">口径提示 · 怎么读这张图</summary>
+      <ul class="mt-[0.75rem] mb-[0.2rem] pl-5 [&>li+li]:mt-[0.3rem]">
         <li>MA 是算术移动平均；EMA 以最早一条收盘价为初值递推，窗口不同但规则固定。</li>
         <li>某条条件遇到空值，则该条条件不成立；创业板指 2010 年之前没有数据，不按 0 画线。</li>
         <li>分别统计：每个启用指数独立判断、各自累加；混合筛选：同一视图内所有条件合并，同一交易日一起判断，只统计引用到的指数共同有行情的日期。</li>

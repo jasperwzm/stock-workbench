@@ -6,9 +6,11 @@ interface Props {
 const { title = '这里还没有内容', text = '接下来写入的 Markdown 会出现在这里。' } = Astro.props;
 ---
 
-<div class="empty-state">
-  <p class="empty-state__mark" aria-hidden="true">○</p>
-  <p class="empty-state__title">{title}</p>
-  <p class="empty-state__text">{text}</p>
+<div
+  class="rounded-card border border-dashed border-line bg-[rgba(255,253,248,0.5)] px-[1.2rem] py-[2.2rem] text-center"
+>
+  <p class="text-[1.4rem] text-gold-line" aria-hidden="true">○</p>
+  <p class="mt-[0.35rem] font-serif text-[1.2rem]">{title}</p>
+  <p class="mt-[0.3rem] text-[0.84rem] text-muted">{text}</p>
   <slot />
 </div>

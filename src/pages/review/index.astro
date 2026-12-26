@@ -9,26 +9,32 @@ const reviews = getReviews();
 ---
 
 <BaseLayout title="复盘与计划" description="复盘与计划，按日期倒序，一天一篇。">
-  <div class="wrap page">
+  <div class="wrap pt-8 max-md:pt-5">
     <Breadcrumbs items={[{ label: '复盘' }]} />
     <PageIntro
       eyebrow="复盘 · 按日期"
       title="复盘与计划"
       lead="一天一篇，不强制每日。盘后复盘、明日计划只是正文里的两个小标题——现在按日期倒序翻看已经写下的。"
     >
-      <p class="collection-meta">共 {reviews.length} 篇 · 最近在前</p>
+      <p class="mt-[0.9rem] text-[0.82rem] tracking-[0.01em] text-muted">共 {reviews.length} 篇 · 最近在前</p>
     </PageIntro>
 
     {
       reviews.length > 0 ? (
-        <ol class="timeline">
+        <ol class="ml-[0.35rem] list-none border-l border-line pr-0 pb-0 pl-[1.45rem] max-md:ml-[0.2rem] max-md:pl-[1.1rem]">
           {reviews.map((review) => (
-            <li class="timeline-item">
-              <time class="timeline-date" datetime={review.date}>{review.date}</time>
-              <div class="timeline-content">
-                {review.subtitle && <h2 class="timeline-title">{review.subtitle}</h2>}
-                <p class="timeline-summary">{review.summary}</p>
-                <a class="text-link" href={review.href} aria-label={`查看 ${review.date} 的复盘`}>
+            <li
+              class="timeline-item relative grid grid-cols-[8.5rem_minmax(0,1fr)] gap-[1.2rem] border-b border-line-soft py-[1.35rem] before:absolute before:top-[1.85rem] before:-left-[1.69rem] before:h-[0.48rem] before:w-[0.48rem] before:rounded-full before:bg-gold before:shadow-[0_0_0_4px_var(--bg)] before:content-[''] last:border-b-0 max-md:grid-cols-1 max-md:gap-[0.35rem] max-md:py-[1.05rem] max-md:before:top-[1.45rem] max-md:before:-left-[1.35rem]"
+            >
+              <time class="pt-[0.18rem] font-mono text-[0.82rem] tracking-[0.01em] text-gold-strong" datetime={review.date}>{review.date}</time>
+              <div>
+                {review.subtitle && <h2 class="mb-[0.35rem] text-[1.38rem]">{review.subtitle}</h2>}
+                <p class="text-[0.9rem] leading-[1.85] text-ink-soft">{review.summary}</p>
+                <a
+                  class="mt-[0.55rem] inline-block text-[0.86rem] font-semibold whitespace-nowrap text-gold-strong no-underline hover:underline"
+                  href={review.href}
+                  aria-label={`查看 ${review.date} 的复盘`}
+                >
                   查看全文 <span aria-hidden="true">→</span>
                 </a>
               </div>

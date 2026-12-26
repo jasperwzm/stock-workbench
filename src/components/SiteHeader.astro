@@ -15,27 +15,38 @@ const isExact = (href: string) => currentPath.replace(/\/+$/, '') === href.repla
 const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && key !== 'tools';
 ---
 
-<header class="site-header" data-site-header>
-  <div class="site-header__inner wrap">
-    <a class="brand" href={withBase('/')} aria-label={`${SITE.name} 首页`}>
-      <span class="brand__mark" aria-hidden="true">J</span>
-      <span class="brand__text">
-        <span class="brand__name">{SITE.name}</span>
-        <span class="brand__tagline">个人投研手账</span>
+<header
+  class="sticky top-0 z-[70] border-b border-line-soft bg-[rgba(242,241,235,0.9)] backdrop-blur-[14px]"
+  data-site-header
+>
+  <div class="wrap flex min-h-[72px] items-center gap-[1.2rem] max-md:min-h-[62px]">
+    <a
+      class="inline-flex flex-[0_0_auto] items-center gap-[0.65rem] text-ink no-underline hover:text-ink"
+      href={withBase('/')}
+      aria-label={`${SITE.name} 首页`}
+    >
+      <span
+        class="grid h-[38px] w-[38px] place-items-center rounded-chip bg-ink font-serif text-[1.45rem] leading-none text-[#ecd392] [box-shadow:inset_0_0_0_1px_rgba(203,179,130,0.45)] max-md:h-[34px] max-md:w-[34px] max-md:rounded-[10px] max-md:text-[1.25rem]"
+        aria-hidden="true">J</span
+      >
+      <span class="flex flex-col leading-[1.25]">
+        <span class="font-serif text-[1.02rem] font-semibold tracking-[0.02em] whitespace-nowrap max-md:text-[0.95rem]">{SITE.name}</span>
+        <span class="mt-0.5 text-[0.64rem] tracking-[0.18em] whitespace-nowrap text-muted max-md:text-[0.58rem]">个人投研手账</span>
       </span>
     </a>
 
-    <nav class="desktop-nav" aria-label="主导航">
-      <ul class="nav-list">
+    <nav class="desktop-nav ml-auto max-md:hidden" aria-label="主导航">
+      <ul class="flex list-none gap-[0.1rem] p-0">
         {
-          NAV_ITEMS.map((item) => (
-            <li
-              class:list={['nav-item', { 'is-active': activeKey === item.key }]}
-              data-nav-item
-            >
-              <div class="nav-item__top">
+          NAV_ITEMS.map((item, i) => (
+            <li class="group relative" data-nav-item>
+              <div class="flex items-center">
                 <a
-                  class="nav-link"
+                  class:list={[
+                    'nav-link inline-flex min-h-11 items-center rounded-pill px-3 text-[0.92rem] font-medium whitespace-nowrap text-ink-soft no-underline hover:bg-gold-soft hover:text-gold-strong',
+                    activeKey === item.key &&
+                      'bg-gold-soft font-bold text-gold-strong [box-shadow:inset_0_-2px_0_var(--gold)]',
+                  ]}
                   href={withBase(item.href)}
                   aria-current={isExact(item.href) ? 'page' : undefined}
                 >
@@ -43,7 +54,7 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
                 </a>
                 {item.children && (
                   <button
-                    class="nav-caret"
+                    class="-ml-[0.45rem] grid h-11 w-6 cursor-pointer place-items-center rounded-[10px] bg-transparent p-0 text-[0.65rem] text-muted hover:bg-gold-soft hover:text-gold-strong"
                     type="button"
                     aria-expanded="false"
                     aria-controls={`nav-dropdown-${item.key}`}
@@ -55,19 +66,34 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
                 )}
               </div>
               {item.children && (
-                <div class="nav-dropdown" id={`nav-dropdown-${item.key}`}>
-                  <p class="nav-dropdown__eyebrow">{item.label}</p>
-                  <ul class:list={['nav-dropdown__list', { 'nav-dropdown__list--grid': item.key === 'market' }]}>
+                <div
+                  class:list={[
+                    'nav-dropdown pointer-events-none invisible absolute top-[calc(100%+8px)] z-[80] min-w-[220px] translate-y-[5px] rounded-[16px] border border-line bg-surface p-[0.85rem] opacity-0 shadow-[0_28px_55px_-28px_rgba(35,26,13,0.45)] transition-[opacity,transform,visibility] duration-[0.14s] ease-[ease] group-hover:pointer-events-auto group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-data-[open=true]:pointer-events-auto group-data-[open=true]:visible group-data-[open=true]:translate-y-0 group-data-[open=true]:opacity-100',
+                    i === NAV_ITEMS.length - 1 ? 'right-0' : 'left-1/2 -translate-x-1/2',
+                  ]}
+                  id={`nav-dropdown-${item.key}`}
+                >
+                  <p class="mx-[0.45rem] mt-[0.2rem] mb-[0.55rem] text-[0.66rem] font-bold tracking-[0.16em] text-gold-strong">{item.label}</p>
+                  <ul
+                    class:list={[
+                      'grid list-none gap-[0.1rem] p-0',
+                      item.key === 'market' &&
+                        'w-[min(520px,calc(100vw-3rem))] grid-cols-2 gap-x-[0.4rem] gap-y-[0.12rem]',
+                    ]}
+                  >
                     {item.children.map((child) => (
                       <li>
-                        <a class="nav-dropdown__item" href={withBase(child.href)}>
+                        <a
+                          class="flex items-center gap-[0.45rem] rounded-[9px] px-[0.55rem] py-[0.46rem] text-[0.86rem] leading-[1.45] text-ink-soft no-underline hover:bg-gold-soft hover:text-gold-strong"
+                          href={withBase(child.href)}
+                        >
                           {child.order != null && (
-                            <span class="nav-dropdown__num" aria-hidden="true">
+                            <span class="flex-[0_0_auto] font-mono text-[0.66rem] text-gold" aria-hidden="true">
                               {String(child.order).padStart(2, '0')}
                             </span>
                           )}
-                          <span class="nav-dropdown__label">{child.label}</span>
-                          {child.hint && <span class="nav-dropdown__hint">{child.hint}</span>}
+                          <span class="nav-dropdown__label flex-[1_1_auto]">{child.label}</span>
+                          {child.hint && <span class="flex-[0_0_auto] text-[0.62rem] text-faint">{child.hint}</span>}
                         </a>
                       </li>
                     ))}
@@ -81,51 +107,80 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
     </nav>
 
     <button
-      class="menu-button"
+      class="ml-auto hidden min-h-11 cursor-pointer items-center gap-[0.45rem] rounded-pill border border-line bg-surface px-[0.8rem] py-[0.35rem] text-[0.8rem] text-ink-soft max-md:inline-flex"
       type="button"
       aria-label="打开菜单"
       aria-controls="mobile-nav"
       aria-expanded="false"
       data-menu-button
     >
-      <span class="menu-button__lines" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span class="menu-button__text">菜单</span>
+      <span class="inline-flex w-4 flex-col gap-[3px]" aria-hidden="true"
+        ><span class="block h-[1.5px] rounded-[2px] bg-ink-soft"></span><span class="block h-[1.5px] rounded-[2px] bg-ink-soft"></span
+        ><span class="block h-[1.5px] rounded-[2px] bg-ink-soft"></span></span
+      >
+      <span>菜单</span>
     </button>
   </div>
 </header>
 
-<div class="mobile-nav" id="mobile-nav" data-mobile-nav hidden>
-  <button class="mobile-nav__backdrop" type="button" tabindex="-1" aria-label="关闭菜单" data-drawer-close></button>
-  <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="mobile-nav-title">
-    <div class="drawer__head">
-      <h2 id="mobile-nav-title" class="drawer__title">导航</h2>
-      <button class="drawer__close" type="button" aria-label="关闭菜单" data-drawer-close>×</button>
+<div class="fixed inset-0 z-[120]" id="mobile-nav" data-mobile-nav hidden>
+  <button
+    class="absolute inset-0 h-full w-full cursor-pointer rounded-none border-0 bg-[rgba(27,22,13,0.46)] p-0 backdrop-blur-[2px]"
+    type="button"
+    tabindex="-1"
+    aria-label="关闭菜单"
+    data-drawer-close></button>
+  <div
+    class="absolute top-0 right-0 bottom-0 flex w-[min(82vw,320px)] animate-drawer-in flex-col overflow-y-auto bg-surface px-[1.1rem] pt-4 pb-[1.4rem] [box-shadow:-22px_0_48px_-28px_rgba(22,15,5,0.55)]"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="mobile-nav-title"
+  >
+    <div class="flex items-center justify-between pb-[0.6rem]">
+      <h2 id="mobile-nav-title" class="m-0 text-[1.2rem]">导航</h2>
+      <button
+        class="drawer__close h-11 w-11 cursor-pointer rounded-full border border-line bg-transparent text-[1.5rem] leading-none text-ink-soft"
+        type="button"
+        aria-label="关闭菜单"
+        data-drawer-close>×</button
+      >
     </div>
     <nav aria-label="移动端导航">
-      <ul class="drawer-nav">
+      <ul class="mt-[0.4rem] list-none p-0">
         {
           NAV_ITEMS.map((item) =>
             mobileAccordion(item.key, Boolean(item.children)) ? (
-              <li class:list={['drawer-group', { 'is-active': activeKey === item.key }]}>
-                <details data-drawer-group open={activeKey === item.key}>
-                  <summary class="drawer-summary">
+              <li>
+                <details class="group" data-drawer-group open={activeKey === item.key}>
+                  <summary
+                    class:list={[
+                      'drawer-summary flex min-h-[54px] cursor-pointer items-center justify-between border-b border-line-soft px-[0.1rem] py-[0.2rem] font-serif text-[1.28rem] [&::-webkit-details-marker]:hidden',
+                      activeKey === item.key && 'text-gold-strong',
+                    ]}
+                  >
                     <span>{item.label}</span>
-                    <span class="drawer-summary__tail">
-                      <span class="drawer-summary__count">{item.children?.length}</span>
-                      <span class="drawer-chevron" aria-hidden="true">＋</span>
+                    <span class="inline-flex items-center gap-2">
+                      <span class="min-w-6 rounded-pill bg-surface-soft px-[0.35rem] py-[0.08rem] text-center font-sans text-[0.68rem] text-muted">{item.children?.length}</span>
+                      <span class="text-[1rem] text-gold transition-transform duration-[0.15s] ease-[ease] group-open:rotate-45" aria-hidden="true">＋</span>
                     </span>
                   </summary>
-                  <ul class="drawer-sub">
+                  <ul class="drawer-sub list-none border-b border-line-soft px-0 pt-[0.25rem] pb-[0.55rem]">
                     {item.key === 'market' && (
                       <li>
-                        <a class="drawer-sublink drawer-sublink--overview" href={withBase('/market/')}>
+                        <a
+                          class="flex min-h-11 items-center rounded-[10px] px-[0.65rem] text-[0.93rem] font-semibold text-gold-strong no-underline hover:bg-gold-soft hover:text-gold-strong"
+                          href={withBase('/market/')}
+                        >
                           总览 · 9 个面板
                         </a>
                       </li>
                     )}
                     {item.children?.map((child) => (
                       <li>
-                        <a class="drawer-sublink" href={withBase(child.href)}>
+                        <a
+                          class="flex min-h-11 items-center rounded-[10px] px-[0.65rem] text-[0.93rem] text-ink-soft no-underline hover:bg-gold-soft hover:text-gold-strong"
+                          href={withBase(child.href)}
+                        >
                           {child.label}
                         </a>
                       </li>
@@ -136,7 +191,10 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
             ) : (
               <li>
                 <a
-                  class:list={['drawer-toplink', { 'is-active': activeKey === item.key }]}
+                  class:list={[
+                    'drawer-toplink flex min-h-[54px] items-center justify-between border-b border-line-soft font-serif text-[1.28rem] no-underline hover:text-gold-strong',
+                    activeKey === item.key && 'text-gold-strong',
+                  ]}
                   href={withBase(item.href)}
                   aria-current={isExact(item.href) ? 'page' : undefined}
                 >
@@ -149,7 +207,7 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
         }
       </ul>
     </nav>
-    <p class="drawer__foot">Jasper交易工作台 · 个人投研手账</p>
+    <p class="mt-auto pt-6 text-[0.7rem] tracking-[0.04em] text-faint">Jasper交易工作台 · 个人投研手账</p>
   </div>
 </div>
 

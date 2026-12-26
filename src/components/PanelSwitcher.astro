@@ -8,18 +8,28 @@ interface Props {
 const { current } = Astro.props;
 ---
 
-<nav class="panel-switcher" aria-label="市场环境面板切换">
-  <p class="panel-switcher__label">九个面板 · 同级切换</p>
-  <ul class="panel-switcher__list">
+<nav class="mt-[2.2rem] max-md:mb-2 border-t border-line-soft pt-[1.2rem]" aria-label="市场环境面板切换">
+  <p class="mb-[0.55rem] text-[0.72rem] tracking-[0.08em] text-muted">九个面板 · 同级切换</p>
+  <ul class="flex list-none gap-[0.4rem] overflow-x-auto pt-0 pr-0 pb-[0.45rem] pl-0 [scrollbar-width:thin] [-webkit-overflow-scrolling:touch]">
     {
       MARKET_PANELS.map((p) => (
         <li>
           <a
-            class:list={['panel-pill', { 'is-current': p.slug === current }]}
+            class:list={[
+              'panel-pill inline-flex min-h-10 items-center gap-[0.4rem] rounded-pill border px-[0.8rem] py-[0.3rem] text-[0.79rem] whitespace-nowrap no-underline',
+              p.slug === current
+                ? 'border-ink bg-ink text-[#f7eed9]'
+                : 'border-line bg-surface text-ink-soft hover:border-gold-line hover:bg-gold-soft hover:text-gold-strong',
+            ]}
             href={withBase(`/market/${p.slug}/`)}
             aria-current={p.slug === current ? 'page' : undefined}
           >
-            <span class="panel-pill__num" aria-hidden="true">{String(p.order).padStart(2, '0')}</span>
+            <span
+              class:list={[
+                'font-mono text-[0.64rem]',
+                p.slug === current ? 'text-[#d6bd88]' : 'text-gold',
+              ]}
+              aria-hidden="true">{String(p.order).padStart(2, '0')}</span>
             <span>{p.name}</span>
           </a>
         </li>

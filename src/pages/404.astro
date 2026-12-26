@@ -1,17 +1,18 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Breadcrumbs from '../components/Breadcrumbs.astro';
+import PageIntro from '../components/PageIntro.astro';
 import { withBase } from '../lib/path';
 ---
 
 <BaseLayout title="页面不存在">
-  <div class="wrap page">
+  <div class="wrap pt-8 max-md:pt-5">
     <Breadcrumbs items={[{ label: '找不到这个页面' }]} />
-    <header class="page-intro">
-      <p class="eyebrow">404 · 没有这一页</p>
-      <h1 class="page-title">这里没有内容</h1>
-      <p class="lead">可能是链接写错了，或者这份内容还没写。回到工作台重新开始。</p>
-    </header>
+    <PageIntro
+      eyebrow="404 · 没有这一页"
+      title="这里没有内容"
+      lead="可能是链接写错了，或者这份内容还没写。回到工作台重新开始。"
+    />
     <p><a class="btn btn--primary" href={withBase('/')}>回工作台首页 →</a></p>
   </div>
 </BaseLayout>

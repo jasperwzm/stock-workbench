@@ -8,35 +8,43 @@ import manifest from '../../../data/snapshots/manifest.json';
 ---
 
 <BaseLayout title="市场环境" description="市场环境总览：恐贪指数、情绪面板等九个面板入口。">
-  <div class="wrap page">
+  <div class="wrap pt-8 max-md:pt-5">
     <Breadcrumbs items={[{ label: '市场环境' }]} />
     <PageIntro
       eyebrow="市场环境 · 总览"
       title="市场环境"
       lead="九个面板，固定顺序、各自成页。先看市场情绪的温度，再看估值、板块与市场宽度 —— 每个面板都写清它准备看什么、数据从哪来、截止到哪一天。"
     >
-      <p class="collection-meta">数据截止 {manifest.dataCutoff} · {LIVE_PANELS.length} 个已上数据 · {PLACEHOLDER_PANELS.length} 个说明占位</p>
+      <p class="mt-[0.9rem] text-[0.82rem] tracking-[0.01em] text-muted">数据截止 {manifest.dataCutoff} · {LIVE_PANELS.length} 个已上数据 · {PLACEHOLDER_PANELS.length} 个说明占位</p>
     </PageIntro>
 
-    <div class="panel-grid">
+    <div class="grid grid-cols-3 gap-[0.8rem] max-desk:grid-cols-2 max-md:grid-cols-1">
       {
         MARKET_PANELS.map((panel) => (
-          <a class:list={['panel-card', `panel-card--${panel.status}`]} href={withBase(`/market/${panel.slug}/`)}>
-            <span class="panel-card__top">
-              <span class="panel-card__num" aria-hidden="true">{String(panel.order).padStart(2, '0')}</span>
+          <a
+            class:list={[
+              'panel-card flex min-h-[196px] flex-col rounded-card border bg-surface px-[1.25rem] pt-[1.2rem] pb-[1.05rem] text-ink no-underline shadow-card transition-[transform,border-color] duration-[0.16s] ease-[ease] hover:-translate-y-[3px] hover:border-gold-line hover:text-ink max-md:min-h-[156px]',
+              panel.status === 'live'
+                ? 'border-gold-line bg-[linear-gradient(150deg,var(--surface)_60%,var(--surface-gold))]'
+                : 'border-line',
+            ]}
+            href={withBase(`/market/${panel.slug}/`)}
+          >
+            <span class="flex items-center justify-between gap-2">
+              <span class="font-mono text-[0.76rem] tracking-[0.02em] text-gold" aria-hidden="true">{String(panel.order).padStart(2, '0')}</span>
               <span class:list={['tag', panel.status === 'live' ? 'tag--live' : 'tag--placeholder']}>
                 {panel.statusLabel}
               </span>
             </span>
-            <span class="panel-card__name">{panel.name}</span>
-            <span class="panel-card__tagline">{panel.tagline}</span>
-            <span class="panel-card__arrow" aria-hidden="true">查看面板 →</span>
+            <span class="panel-card__name mt-[1.15rem] font-serif text-[1.55rem]">{panel.name}</span>
+            <span class="mt-[0.35rem] text-[0.84rem] leading-[1.8] text-ink-soft">{panel.tagline}</span>
+            <span class="mt-auto pt-4 text-[0.78rem] font-semibold text-gold-strong" aria-hidden="true">查看面板 →</span>
           </a>
         ))
       }
     </div>
 
-    <p class="panel-grid__note">
+    <p class="mt-[1.3rem] text-[0.8rem] leading-[1.85] text-muted">
       已上数据：恐贪指数（聚变智研最新值）与情绪面板（涨跌家数 / 涨跌停家数）。
       其余七个为说明占位：写清准备看什么、计划放哪些指标 / 图表，数据区标「口径待定，暂未接入」。
     </p>

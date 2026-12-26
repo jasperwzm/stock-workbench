@@ -9,26 +9,32 @@ const essays = getEssays();
 ---
 
 <BaseLayout title="随笔" description="随笔，按日期倒序。">
-  <div class="wrap page">
+  <div class="wrap pt-8 max-md:pt-5">
     <Breadcrumbs items={[{ label: '知识库', href: '/notes/' }, { label: '随笔' }]} />
     <PageIntro
       eyebrow="知识库 · 随笔"
       title="随笔"
       lead="随手记一段感慨，或对市场的新看法。一个随笔一个 Markdown 文件，按日期倒序翻看。"
     >
-      <p class="collection-meta">共 {essays.length} 篇 · 最近在前</p>
+      <p class="mt-[0.9rem] text-[0.82rem] tracking-[0.01em] text-muted">共 {essays.length} 篇 · 最近在前</p>
     </PageIntro>
 
     {
       essays.length > 0 ? (
-        <ul class="entry-list">
+        <ul class="grid list-none gap-[0.72rem] p-0">
           {essays.map((essay) => (
             <li>
-              <a class="entry-card" href={essay.href}>
-                <span class="entry-card__meta"><time datetime={essay.date}>{essay.date}</time></span>
-                <h2 class="entry-card__title">{essay.title || '随笔'}</h2>
-                <p class="entry-card__summary">{essay.summary}</p>
-                <span class="text-link" aria-hidden="true">阅读全文 →</span>
+              <a
+                class="flex flex-col gap-[0.38rem] rounded-card border border-line bg-surface px-[1.3rem] py-[1.15rem] no-underline shadow-card hover:-translate-y-0.5 hover:border-gold-line hover:text-ink"
+                href={essay.href}
+              >
+                <span class="font-mono text-[0.73rem] text-gold-strong"><time datetime={essay.date}>{essay.date}</time></span>
+                <h2 class="text-[1.38rem]">{essay.title || '随笔'}</h2>
+                <p class="text-[0.88rem] leading-[1.8] text-ink-soft">{essay.summary}</p>
+                <span
+                  class="mt-[0.4rem] inline-block text-[0.86rem] font-semibold whitespace-nowrap text-gold-strong no-underline hover:underline"
+                  aria-hidden="true">阅读全文 →</span
+                >
               </a>
             </li>
           ))}

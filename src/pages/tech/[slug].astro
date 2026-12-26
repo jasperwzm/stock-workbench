@@ -16,11 +16,11 @@ const { entry, previous, next } = Astro.props;
 ---
 
 <BaseLayout title={entry.title}>
-  <article class="wrap reading-page">
+  <article class="wrap max-w-[760px] pt-8 max-md:pt-5">
     <Breadcrumbs items={[{ label: '知识库', href: '/notes/' }, { label: '技术分析', href: '/tech/' }, { label: entry.title }]} />
-    <header class="reading-head">
-      <p class="eyebrow">知识库 · 技术分析</p>
-      <h1 class="reading-title">{entry.title}</h1>
+    <header class="mb-[1.8rem] border-b border-line-soft pt-[0.4rem] pb-[1.45rem]">
+      <p class="text-[0.72rem] leading-[1.5] font-bold tracking-[0.16em] text-gold-strong uppercase">知识库 · 技术分析</p>
+      <h1 class="mt-[0.45rem] mb-[0.6rem] text-[clamp(1.95rem,4.6vw,2.75rem)] leading-[1.25] max-md:text-[clamp(1.85rem,8vw,2.4rem)]">{entry.title}</h1>
     </header>
     <div class="prose" set:html={renderMarkdown(entry.body)} />
     <PrevNext

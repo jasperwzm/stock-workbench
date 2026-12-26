@@ -17,12 +17,12 @@ const label = (r: { date: string; subtitle?: string }) => `${r.date}${r.subtitle
 ---
 
 <BaseLayout title={`${review.date}${review.subtitle ? ` · ${review.subtitle}` : ''}`}>
-  <article class="wrap reading-page">
+  <article class="wrap max-w-[760px] pt-8 max-md:pt-5">
     <Breadcrumbs items={[{ label: '复盘', href: '/review/' }, { label: review.date }]} />
-    <header class="reading-head">
-      <p class="eyebrow">复盘与计划</p>
-      <h1 class="reading-title">{review.subtitle ?? '复盘与计划'}</h1>
-      <p class="reading-date"><time datetime={review.date}>{review.date}</time></p>
+    <header class="mb-[1.8rem] border-b border-line-soft pt-[0.4rem] pb-[1.45rem]">
+      <p class="text-[0.72rem] leading-[1.5] font-bold tracking-[0.16em] text-gold-strong uppercase">复盘与计划</p>
+      <h1 class="mt-[0.45rem] mb-[0.6rem] text-[clamp(1.95rem,4.6vw,2.75rem)] leading-[1.25] max-md:text-[clamp(1.85rem,8vw,2.4rem)]">{review.subtitle ?? '复盘与计划'}</h1>
+      <p class="font-mono text-[0.76rem] tracking-[0.01em] text-muted"><time datetime={review.date}>{review.date}</time></p>
     </header>
     <div class="prose" set:html={renderMarkdown(review.body)} />
     <PrevNext

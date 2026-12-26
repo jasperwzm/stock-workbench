@@ -9,41 +9,47 @@ const shelf = getBookshelf();
 ---
 
 <BaseLayout title="书单" description="书单：在读 → 想读 → 已读。每本书可链到对应的读书笔记。">
-  <div class="wrap page">
+  <div class="wrap pt-8 max-md:pt-5">
     <Breadcrumbs items={[{ label: '知识库', href: '/notes/' }, { label: '书单' }]} />
     <PageIntro
       eyebrow="知识库 · 书单"
       title="书单"
       lead="用一张 Markdown 书单管有哪些书，用读书笔记管书里写下的内容。三组顺序：在读 → 想读 → 已读。"
     />
-    {shelf.intro && <div class="prose shelf-intro" set:html={renderMarkdown(shelf.intro)} />}
+    {shelf.intro && <div class="prose mb-[1.4rem]" set:html={renderMarkdown(shelf.intro)} />}
 
-    <div class="shelf-groups">
+    <div class="grid grid-cols-3 items-start gap-[0.9rem] max-tab:grid-cols-1">
       {
         shelf.groups.map((group, gi) => (
-          <section class="shelf-group" aria-labelledby={`shelf-group-${gi}`}>
-            <header class="shelf-head">
-              <h2 id={`shelf-group-${gi}`}>{group.status}</h2>
-              <span class="shelf-head__count">{group.items.length} 本</span>
+          <section
+            class="shelf-group rounded-card border border-line bg-surface px-[1.1rem] pt-[1.1rem] pb-[0.8rem]"
+            aria-labelledby={`shelf-group-${gi}`}
+          >
+            <header class="flex items-baseline justify-between gap-2 border-b border-line-soft pb-[0.8rem]">
+              <h2 id={`shelf-group-${gi}`} class="text-[1.35rem] text-gold-strong">{group.status}</h2>
+              <span class="text-[0.72rem] text-muted">{group.items.length} 本</span>
             </header>
             {group.items.length > 0 ? (
-              <ul class="shelf-list">
+              <ul class="list-none p-0">
                 {group.items.map((item) => (
-                  <li class="shelf-item">
-                    <span class="shelf-item__title">{item.title}</span>
-                    {item.author && <span class="shelf-item__author">{item.author}</span>}
+                  <li class="flex flex-wrap items-baseline gap-x-2 gap-y-[0.15rem] border-b border-line-soft py-[0.85rem] last:border-b-0">
+                    <span class="font-serif text-[1.06rem]">{item.title}</span>
+                    {item.author && <span class="text-[0.74rem] text-muted">{item.author}</span>}
                     {item.noteHref ? (
-                      <a class="shelf-item__note" href={item.noteHref}>
+                      <a
+                        class="shelf-item__note ml-auto text-[0.74rem] font-semibold whitespace-nowrap text-gold-strong no-underline hover:underline"
+                        href={item.noteHref}
+                      >
                         {item.noteLabel ?? '笔记'} <span aria-hidden="true">→</span>
                       </a>
                     ) : (
-                      <span class="shelf-item__nonote">暂无笔记</span>
+                      <span class="ml-auto text-[0.7rem] text-faint">暂无笔记</span>
                     )}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p class="shelf-empty">暂无</p>
+              <p class="pt-4 pb-2 text-[0.85rem] text-faint">暂无</p>
             )}
           </section>
         ))

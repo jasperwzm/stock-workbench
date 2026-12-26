@@ -4,26 +4,29 @@ import { withBase } from '../lib/path';
 const year = new Date().getFullYear();
 ---
 
-<footer class="site-footer">
-  <div class="site-footer__inner wrap">
-    <div class="site-footer__brand">
-      <span class="brand__mark brand__mark--small" aria-hidden="true">J</span>
+<footer class="mt-[4.5rem] max-md:mt-12 border-t border-line-soft bg-[rgba(255,253,248,0.55)] pt-[1.9rem] pb-[1.2rem]">
+  <div class="wrap flex flex-wrap items-center gap-x-8 gap-y-4">
+    <div class="flex items-center gap-[0.6rem]">
+      <span
+        class="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-ink font-serif text-[1.25rem] leading-none text-[#ecd392] [box-shadow:inset_0_0_0_1px_rgba(203,179,130,0.45)]"
+        aria-hidden="true">J</span
+      >
       <div>
-        <p class="site-footer__name">{SITE.name}</p>
-        <p class="site-footer__tagline">个人投研手账 · {SITE.period}</p>
+        <p class="font-serif text-[0.94rem]">{SITE.name}</p>
+        <p class="text-[0.68rem] text-muted">个人投研手账 · {SITE.period}</p>
       </div>
     </div>
-    <nav class="site-footer__nav" aria-label="页脚导航">
-      <a href={withBase('/market/')}>市场环境</a>
-      <a href={withBase('/tools/screener/')}>筛选台</a>
-      <a href={withBase('/review/')}>复盘</a>
-      <a href={withBase('/bookshelf/')}>书单</a>
+    <nav class="ml-auto flex flex-wrap gap-x-4 gap-y-1 text-[0.8rem] max-md:ml-0" aria-label="页脚导航">
+      <a class="text-muted no-underline hover:text-gold-strong" href={withBase('/market/')}>市场环境</a>
+      <a class="text-muted no-underline hover:text-gold-strong" href={withBase('/tools/screener/')}>筛选台</a>
+      <a class="text-muted no-underline hover:text-gold-strong" href={withBase('/review/')}>复盘</a>
+      <a class="text-muted no-underline hover:text-gold-strong" href={withBase('/bookshelf/')}>书单</a>
     </nav>
-    <p class="site-footer__note">个人自用 · 内容与数据随站发布 · 数据截止日见各页标注</p>
+    <p class="basis-full text-[0.74rem] text-faint">个人自用 · 内容与数据随站发布 · 数据截止日见各页标注</p>
   </div>
-  <div class="site-footer__rule wrap">
+  <div class="wrap mt-[1.2rem] flex flex-wrap gap-[0.35rem] border-t border-line-soft pt-[0.9rem] text-[0.7rem] text-faint">
     <span>© {year} Jasper交易工作台</span>
-    <span class="site-footer__dot" aria-hidden="true">·</span>
+    <span class="text-gold-line" aria-hidden="true">·</span>
     <span>仅供本人记录与研究，不构成投资建议</span>
   </div>
 </footer>

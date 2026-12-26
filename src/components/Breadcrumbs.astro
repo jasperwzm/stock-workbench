@@ -12,15 +12,15 @@ const { items } = Astro.props;
 ---
 
 <nav class="breadcrumbs" aria-label="面包屑">
-  <ol>
-    <li><a href={withBase('/')}>首页</a></li>
+  <ol class="mb-[1.1rem] flex list-none flex-wrap items-center gap-x-[0.45rem] gap-y-[0.2rem] p-0 text-[0.74rem] text-muted">
+    <li><a class="no-underline [text-decoration-color:currentColor] hover:underline" href={withBase('/')}>首页</a></li>
     {
       items.map((item) => (
-        <li>
+        <li class="[&:not(:first-child)]:before:mr-[0.45rem] [&:not(:first-child)]:before:text-line [&:not(:first-child)]:before:content-['/']">
           {item.href ? (
-            <a href={item.href.startsWith('/') ? withBase(item.href) : item.href}>{item.label}</a>
+            <a class="no-underline [text-decoration-color:currentColor] hover:underline" href={item.href.startsWith('/') ? withBase(item.href) : item.href}>{item.label}</a>
           ) : (
-            <span aria-current="page">{item.label}</span>
+            <span class="text-ink-soft" aria-current="page">{item.label}</span>
           )}
         </li>
       ))

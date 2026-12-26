@@ -17,16 +17,16 @@ const { book, entry } = Astro.props;
 ---
 
 <BaseLayout title={`${entry.title} · 《${book.book}》`}>
-  <article class="wrap reading-page">
+  <article class="wrap max-w-[760px] pt-8 max-md:pt-5">
     <Breadcrumbs items={[{ label: '知识库', href: '/notes/' }, { label: '读书笔记', href: '/notes/' }, { label: book.book, href: book.href }, { label: entry.title }]} />
-    <header class="reading-head">
-      <p class="eyebrow">读书笔记 · 《{book.book}》</p>
-      <h1 class="reading-title">{entry.title}</h1>
-      <p class="reading-date">{book.author ?? '未署名'} · 最近更新 {entry.updated || '—'}</p>
+    <header class="mb-[1.8rem] border-b border-line-soft pt-[0.4rem] pb-[1.45rem]">
+      <p class="text-[0.72rem] leading-[1.5] font-bold tracking-[0.16em] text-gold-strong uppercase">读书笔记 · 《{book.book}》</p>
+      <h1 class="mt-[0.45rem] mb-[0.6rem] text-[clamp(1.95rem,4.6vw,2.75rem)] leading-[1.25] max-md:text-[clamp(1.85rem,8vw,2.4rem)]">{entry.title}</h1>
+      <p class="font-mono text-[0.76rem] tracking-[0.01em] text-muted">{book.author ?? '未署名'} · 最近更新 {entry.updated || '—'}</p>
     </header>
     <div class="prose" set:html={renderMarkdown(entry.body)} />
-    <div class="reading-actions">
-      <a class="btn btn--primary" href={book.href}>← 返回本书</a>
+    <div class="mt-[2.4rem] flex flex-wrap gap-[0.7rem] border-t border-line-soft pt-6">
+      <a class="btn btn--primary min-h-11" href={book.href}>← 返回本书</a>
     </div>
   </article>
 </BaseLayout>
