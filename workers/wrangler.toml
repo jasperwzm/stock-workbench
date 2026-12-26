@@ -1,0 +1,26 @@
+# Cloudflare Worker：Jasper 交易工作台 API
+# 真实密钥不放这里：用 `wrangler secret put <NAME>` 或 Cloudflare 控制台设置。
+# 首次部署前：
+#   1. `wrangler d1 create stock-workbench`，把返回的 database_id 替换下面的占位符；
+#   2. `wrangler d1 migrations apply DB --remote`；
+#   3. 设置 ADMIN_PASSWORD / SESSION_SECRET / GITHUB_TOKEN 等 secrets（见 README）。
+name = "stock-workbench-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "stock-workbench"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[vars]
+GITHUB_OWNER = "jasperwzm"
+GITHUB_REPO = "stock-workbench"
+GITHUB_BRANCH = "main"
+# 前端 GitHub Pages 的源；本地 Astro dev 源只用于开发。
+ALLOWED_ORIGINS = "https://jasperwzm.github.io,http://127.0.0.1:4321,http://localhost:4321"

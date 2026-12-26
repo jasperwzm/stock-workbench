@@ -1,0 +1,5 @@
+# 复制为 workers/.dev.vars（已被 .gitignore 忽略）后填成本机开发值。
+ADMIN_PASSWORD=请改成一个可靠口令
+SESSION_SECRET=请改成一串足够长的随机值
+GITHUB_TOKEN=github_pat_xxx
+GITHUB_DISPATCH_TOKEN=github_pat_yyy

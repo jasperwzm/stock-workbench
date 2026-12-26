@@ -12,7 +12,12 @@
     "check": "tsc --noEmit --runExternalCode",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "worker:dev": "wrangler dev --config workers/wrangler.toml",
+    "worker:deploy": "wrangler deploy --config workers/wrangler.toml",
+    "worker:dry-run": "wrangler deploy --config workers/wrangler.toml --dry-run --outdir dist-worker",
+    "worker:migrate:local": "wrangler d1 migrations apply DB --config workers/wrangler.toml --local",
+    "worker:migrate:remote": "wrangler d1 migrations apply DB --config workers/wrangler.toml --remote"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.11",
