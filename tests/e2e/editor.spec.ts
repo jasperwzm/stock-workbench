@@ -14,6 +14,8 @@ interface ApiState {
   putCalls: Array<Record<string, any>>;
   conflictOnce: boolean;
   successSha: string;
+  shelf: { sha: string; groups: Array<Record<string, any>> } | null;
+  shelfPutCalls: Array<Record<string, any>>;
 }
 
 function makeState(): ApiState {
@@ -24,6 +26,8 @@ function makeState(): ApiState {
     putCalls: [],
     conflictOnce: false,
     successSha: 'c'.repeat(40),
+    shelf: null,
+    shelfPutCalls: [],
   };
 }
 
@@ -43,6 +47,27 @@ async function routeApi(page: Page, state: ApiState): Promise<void> {
     }
     if (path.endsWith('/api/content/catalog')) {
       return fulfill({ ok: true, paths: state.catalog, today: state.today });
+    }
+    if (path.endsWith('/api/bookshelf') && request.method() === 'GET') {
+      if (!state.shelf) {
+        return fulfill({ ok: false, error: { code: 'not_found', message: '找不到书单' } }, 404);
+      }
+      return fulfill({
+        ok: true,
+        path: 'content/bookshelf.md',
+        sha: state.shelf.sha,
+        groups: state.shelf.groups,
+      });
+    }
+    if (path.endsWith('/api/bookshelf') && request.method() === 'PUT') {
+      const body = JSON.parse(request.postData() ?? '{}') as Record<string, any>;
+      state.shelfPutCalls.push(body);
+      return fulfill({
+        ok: true,
+        path: 'content/bookshelf.md',
+        sha: state.successSha,
+        committed: true,
+      });
     }
     if (path.endsWith('/api/content') && request.method() === 'GET') {
       const target = url.searchParams.get('path') ?? '';
@@ -253,4 +278,56 @@ test('随笔 / 读书笔记 / 技术分析的新建表单发出各自的载荷',
     body: '技术分析正文',
   });
   await expect(page).toHaveURL(/kind=tech&path=content%2Ftech%2F/);
+});
+
+
+test('书单编辑：三组条目增删改并保存，只提交结构化 groups + SHA', async ({ page }) => {
+  const state = makeState();
+  state.catalog = ['content/notes/示例书/01-旧篇.md'];
+  state.shelf = {
+    sha: 'd'.repeat(40),
+    groups: [
+      {
+        status: '在读',
+        items: [
+          { title: '旧书', author: '作者甲', noteTarget: '', noteLabel: '' },
+        ],
+      },
+      { status: '想读', items: [] },
+      { status: '已读', items: [] },
+    ],
+  };
+  await routeApi(page, state);
+
+  await page.goto('/stock-workbench/write/bookshelf/');
+  const firstTitle = page.getByLabel('在读第 1 本书名');
+  await expect(firstTitle).toHaveValue('旧书');
+
+  // 新增一本到想读，并填书名、作者、笔记链接。
+  await page.getByRole('button', { name: '添加一本到「想读」' }).click();
+  await page.getByLabel('想读第 1 本书名').fill('新想读的书');
+  await page.getByLabel('想读第 1 本作者').fill('作者乙');
+  await page.getByLabel('想读第 1 本笔记链接').fill('./notes/示例书/01-旧篇.md');
+  // 修改已有条目，并通过状态下拉把它移到已读。
+  await page.getByLabel('在读第 1 本书名').fill('读过的书');
+  await page.getByLabel('在读第 1 本状态').selectOption('已读');
+  await expect(page.getByLabel('已读第 1 本书名')).toHaveValue('读过的书');
+
+  await page.getByRole('button', { name: '保存书单' }).click();
+  await expect(page.locator('[data-shelf-status]')).toContainText('已保存到仓库');
+
+  expect(state.shelfPutCalls).toHaveLength(1);
+  const sent = state.shelfPutCalls[0];
+  expect(sent.sha).toBe('d'.repeat(40));
+  expect(sent.operationId).toMatch(/[A-Za-z0-9_-]{8,}/);
+  const byStatus = new Map<string, Array<Record<string, unknown>>>(
+    sent.groups.map((g: any) => [String(g.status), g.items as Array<Record<string, unknown>>]),
+  );
+  expect(byStatus.get('在读')).toEqual([]);
+  expect(byStatus.get('已读')?.[0]).toMatchObject({ title: '读过的书', author: '作者甲' });
+  expect(byStatus.get('想读')?.[0]).toMatchObject({
+    title: '新想读的书',
+    author: '作者乙',
+    noteTarget: './notes/示例书/01-旧篇.md',
+  });
 });

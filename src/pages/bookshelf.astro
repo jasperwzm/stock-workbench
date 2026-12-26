@@ -4,6 +4,7 @@ import Breadcrumbs from '../components/Breadcrumbs.astro';
 import PageIntro from '../components/PageIntro.astro';
 import { getBookshelf } from '../lib/content';
 import { renderMarkdown } from '../lib/markdown';
+import { withBase } from '../lib/path';
 
 const shelf = getBookshelf();
 ---
@@ -15,7 +16,11 @@ const shelf = getBookshelf();
       eyebrow="知识库 · 书单"
       title="书单"
       lead="用一张 Markdown 书单管有哪些书，用读书笔记管书里写下的内容。三组顺序：在读 → 想读 → 已读。"
-    />
+    >
+      <a class="btn btn--primary btn--small mt-3 inline-flex min-h-11" href={withBase('/write/bookshelf/')}>
+        编辑书单
+      </a>
+    </PageIntro>
     {shelf.intro && <div class="prose mb-[1.4rem]" set:html={renderMarkdown(shelf.intro)} />}
 
     <div class="grid grid-cols-3 items-start gap-[0.9rem] max-tab:grid-cols-1">

@@ -1,0 +1,8 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import BookshelfDesk from '../../islands/BookshelfDesk';
+---
+
+<BaseLayout title="编辑书单" description="站内编辑书单：只重建在读 / 想读 / 已读三组条目。">
+  <BookshelfDesk client:load />
+</BaseLayout>
