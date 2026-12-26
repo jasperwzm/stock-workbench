@@ -1,44 +1,8 @@
 import { marked } from 'marked';
+import { parseFrontmatter, type ParsedMarkdown } from './frontmatter';
 
-export interface ParsedMarkdown {
-  data: Record<string, unknown>;
-  body: string;
-}
-
-function parseValue(raw: string): unknown {
-  const v = raw.trim();
-  if (v === '') return '';
-  if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
-    return v.slice(1, -1);
-  }
-  if (v === 'true') return true;
-  if (v === 'false') return false;
-  if (/^-?\d+(?:\.\d+)?$/.test(v)) return Number(v);
-  if (v.startsWith('[') && v.endsWith(']')) {
-    const inner = v.slice(1, -1).trim();
-    if (!inner) return [];
-    return inner.split(',').map((s) => parseValue(s.trim()));
-  }
-  return v;
-}
-
-/**
- * 一期的 frontmatter 刻意保持简单：`key: value` 一行一个，
- * 支持字符串 / 数字 / 布尔 / 行内数组。全部字段都可省略。
- */
-export function parseFrontmatter(raw: string): ParsedMarkdown {
-  const text = raw.replace(/^\uFEFF/, '');
-  const match = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
-  if (!match) return { data: {}, body: text.trimStart() };
-
-  const data: Record<string, unknown> = {};
-  for (const line of match[1].split(/\r?\n/)) {
-    const m = /^([A-Za-z_][\w-]*)[ \t]*:[ \t]*(.*)$/.exec(line);
-    if (!m) continue;
-    data[m[1]] = parseValue(m[2]);
-  }
-  return { data, body: text.slice(match[0].length).trimStart() };
-}
+export { parseFrontmatter };
+export type { ParsedMarkdown };
 
 /** 去掉 Markdown 标记，得到用于摘要 / 阅读提示的纯文本。 */
 export function stripMarkdown(md: string): string {

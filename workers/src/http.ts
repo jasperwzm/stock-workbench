@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import { GitHubError } from './github';
 
 export class ApiError extends Error {
   status: number;
@@ -29,6 +30,16 @@ export function errorResponse(status: number, code: string, message: string, det
 export function fromError(error: unknown): Response {
   if (error instanceof ApiError) {
     return errorResponse(error.status, error.code, error.message, error.details);
+  }
+  if (error instanceof GitHubError) {
+    if (error.status === 503) return errorResponse(503, 'github_not_configured', 'GitHub 写入令牌或仓库信息尚未配置');
+    if (error.status === 401 || error.status === 403) {
+      return errorResponse(502, 'github_auth_error', 'GitHub 写入凭据无效或权限不足，请检查 Worker Secret');
+    }
+    if (error.status === 409 || error.status === 422) {
+      return errorResponse(409, 'github_conflict', '仓库版本发生了变化，请重试');
+    }
+    return errorResponse(502, 'github_error', '暂时无法访问 GitHub 仓库，请稍后再试');
   }
   console.error('unhandled api error', error);
   return errorResponse(500, 'internal_error', '服务暂时不可用，请稍后再试');

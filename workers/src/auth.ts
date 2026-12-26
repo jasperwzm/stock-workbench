@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import { ApiError } from './http';
 import {
   hmacSha256Base64Url,
   randomToken,
@@ -90,6 +91,12 @@ export async function verifySession(request: Request, env: Env, now = Date.now()
     .first<{ expires_at: number; revoked_at: number | null }>();
   if (!row || row.revoked_at !== null || row.expires_at <= now) return null;
   return { tokenHash, expiresAt: row.expires_at };
+}
+
+export async function requireSession(request: Request, env: Env, now = Date.now()): Promise<Session> {
+  const session = await verifySession(request, env, now);
+  if (!session) throw new ApiError(401, 'unauthorized', '请先登录后再操作');
+  return session;
 }
 
 export async function createSession(
