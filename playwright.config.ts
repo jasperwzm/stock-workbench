@@ -14,7 +14,9 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 4321',
+    // Astro 7 在 Agent / 非交互环境会把 preview 自动转后台，Playwright 会判定 webServer 提前退出；
+    // --ignore-lock 让 preview 前台运行（一次性服务，不写锁文件）。
+    command: 'pnpm build && pnpm preview --host 127.0.0.1 --port 4321 --ignore-lock',
     url: 'http://127.0.0.1:4321/stock-workbench/',
     reuseExistingServer: true,
     timeout: 120_000,

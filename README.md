@@ -58,16 +58,16 @@ stock-workbench/
 
 ## 本地开发
 
-需要 Node ≥ 22.12。
+需要 Node ≥ 22.12 与 pnpm ≥ 10（版本锁定见 `package.json` 的 `packageManager`，可用 `corepack enable` 启用）。
 
 ```bash
-npm ci
-npm run dev        # 本地开发（带 /stock-workbench/ 前缀）
-npm run check      # tsc 类型检查（含 .astro，见 tsconfig.json 的 contentMappers）
-npm test           # vitest 纯函数 / 数据 / 配置测试
-npm run build      # 静态构建到 dist/
-npm run preview    # 预览构建产物
-npm run test:e2e   # Playwright 验收；本机用系统 Chrome（PW_CHANNEL=chromium 可用自带浏览器）
+pnpm install --frozen-lockfile
+pnpm dev           # 本地开发（带 /stock-workbench/ 前缀）
+pnpm check         # tsc 类型检查（含 .astro，见 tsconfig.json 的 contentMappers）
+pnpm test          # vitest 纯函数 / 数据 / 配置测试
+pnpm build         # 静态构建到 dist/
+pnpm preview       # 预览构建产物
+pnpm test:e2e      # Playwright 验收；本机用系统 Chrome（PW_CHANNEL=chromium 可用自带浏览器）
 ```
 
 - 数据快照字段说明见 [data/schema/snapshots.md](./data/schema/snapshots.md)；
