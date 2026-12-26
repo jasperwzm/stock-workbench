@@ -1,0 +1,33 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import PrevNext from '../../components/PrevNext.astro';
+import { getEssayNeighbors, getEssays } from '../../lib/content';
+import { renderMarkdown } from '../../lib/markdown';
+
+export function getStaticPaths() {
+  return getEssays().map((essay) => {
+    const { previous, next } = getEssayNeighbors(essay.slug);
+    return { params: { slug: essay.slug }, props: { essay, previous, next } };
+  });
+}
+
+const { essay, previous, next } = Astro.props;
+const label = (e: { date: string; title: string }) => `${e.date}${e.title ? ` · ${e.title}` : ''}`;
+---
+
+<BaseLayout title={essay.title || '随笔'}>
+  <article class="wrap reading-page">
+    <Breadcrumbs items={[{ label: '知识库', href: '/notes/' }, { label: '随笔', href: '/essays/' }, { label: essay.title || essay.date }]} />
+    <header class="reading-head">
+      <p class="eyebrow">随笔</p>
+      <h1 class="reading-title">{essay.title || '随笔'}</h1>
+      <p class="reading-date"><time datetime={essay.date}>{essay.date}</time></p>
+    </header>
+    <div class="prose" set:html={renderMarkdown(essay.body)} />
+    <PrevNext
+      previous={previous ? { label: label(previous), href: previous.href } : undefined}
+      next={next ? { label: label(next), href: next.href } : undefined}
+    />
+  </article>
+</BaseLayout>

@@ -1,0 +1,32 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../../components/Breadcrumbs.astro';
+import { getNoteBooks } from '../../../lib/content';
+import { renderMarkdown } from '../../../lib/markdown';
+
+export function getStaticPaths() {
+  return getNoteBooks().flatMap((book) =>
+    book.entries.map((entry) => ({
+      params: { book: book.book, entry: entry.slug },
+      props: { book, entry },
+    })),
+  );
+}
+
+const { book, entry } = Astro.props;
+---
+
+<BaseLayout title={`${entry.title} · 《${book.book}》`}>
+  <article class="wrap reading-page">
+    <Breadcrumbs items={[{ label: '知识库', href: '/notes/' }, { label: '读书笔记', href: '/notes/' }, { label: book.book, href: book.href }, { label: entry.title }]} />
+    <header class="reading-head">
+      <p class="eyebrow">读书笔记 · 《{book.book}》</p>
+      <h1 class="reading-title">{entry.title}</h1>
+      <p class="reading-date">{book.author ?? '未署名'} · 最近更新 {entry.updated || '—'}</p>
+    </header>
+    <div class="prose" set:html={renderMarkdown(entry.body)} />
+    <div class="reading-actions">
+      <a class="btn btn--primary" href={book.href}>← 返回本书</a>
+    </div>
+  </article>
+</BaseLayout>

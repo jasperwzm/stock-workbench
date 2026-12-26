@@ -1,0 +1,36 @@
+---
+interface LinkItem {
+  label: string;
+  href: string;
+}
+interface Props {
+  previous?: LinkItem;
+  next?: LinkItem;
+  previousLabel?: string;
+  nextLabel?: string;
+}
+const { previous, next, previousLabel = '上一篇', nextLabel = '下一篇' } = Astro.props;
+---
+
+<nav class="prev-next" aria-label="上下篇">
+  {
+    previous ? (
+      <a class="prev-next__link" href={previous.href} rel="prev">
+        <span class="prev-next__eyebrow">← {previousLabel}</span>
+        <span class="prev-next__title">{previous.label}</span>
+      </a>
+    ) : (
+      <span class="prev-next__empty">已经是第一篇</span>
+    )
+  }
+  {
+    next ? (
+      <a class="prev-next__link prev-next__link--next" href={next.href} rel="next">
+        <span class="prev-next__eyebrow">{nextLabel} →</span>
+        <span class="prev-next__title">{next.label}</span>
+      </a>
+    ) : (
+      <span class="prev-next__empty prev-next__empty--next">已经是最后一篇</span>
+    )
+  }
+</nav>

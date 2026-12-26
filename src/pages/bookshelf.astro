@@ -1,0 +1,53 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import PageIntro from '../components/PageIntro.astro';
+import { getBookshelf } from '../lib/content';
+import { renderMarkdown } from '../lib/markdown';
+
+const shelf = getBookshelf();
+---
+
+<BaseLayout title="书单" description="书单：在读 → 想读 → 已读。每本书可链到对应的读书笔记。">
+  <div class="wrap page">
+    <Breadcrumbs items={[{ label: '知识库', href: '/notes/' }, { label: '书单' }]} />
+    <PageIntro
+      eyebrow="知识库 · 书单"
+      title="书单"
+      lead="用一张 Markdown 书单管有哪些书，用读书笔记管书里写下的内容。三组顺序：在读 → 想读 → 已读。"
+    />
+    {shelf.intro && <div class="prose shelf-intro" set:html={renderMarkdown(shelf.intro)} />}
+
+    <div class="shelf-groups">
+      {
+        shelf.groups.map((group, gi) => (
+          <section class="shelf-group" aria-labelledby={`shelf-group-${gi}`}>
+            <header class="shelf-head">
+              <h2 id={`shelf-group-${gi}`}>{group.status}</h2>
+              <span class="shelf-head__count">{group.items.length} 本</span>
+            </header>
+            {group.items.length > 0 ? (
+              <ul class="shelf-list">
+                {group.items.map((item) => (
+                  <li class="shelf-item">
+                    <span class="shelf-item__title">{item.title}</span>
+                    {item.author && <span class="shelf-item__author">{item.author}</span>}
+                    {item.noteHref ? (
+                      <a class="shelf-item__note" href={item.noteHref}>
+                        {item.noteLabel ?? '笔记'} <span aria-hidden="true">→</span>
+                      </a>
+                    ) : (
+                      <span class="shelf-item__nonote">暂无笔记</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="shelf-empty">暂无</p>
+            )}
+          </section>
+        ))
+      }
+    </div>
+  </div>
+</BaseLayout>

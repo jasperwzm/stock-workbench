@@ -1,0 +1,39 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../../components/Breadcrumbs.astro';
+import { getNoteBooks } from '../../../lib/content';
+import { withBase } from '../../../lib/path';
+
+export function getStaticPaths() {
+  return getNoteBooks().map((book) => ({ params: { book: book.book }, props: { book } }));
+}
+
+const { book } = Astro.props;
+---
+
+<BaseLayout title={`《${book.book}》读书笔记`}>
+  <div class="wrap page">
+    <Breadcrumbs items={[{ label: '知识库', href: '/notes/' }, { label: '读书笔记', href: '/notes/' }, { label: book.book }]} />
+    <header class="page-intro">
+      <p class="eyebrow">读书笔记 · 单本书</p>
+      <h1 class="page-title">《{book.book}》</h1>
+      <p class="lead">{book.author ?? '未署名'} · 共 {book.count} 篇 · 最近更新 {book.updated || '—'}</p>
+    </header>
+
+    <ol class="chapter-list">
+      {
+        book.entries.map((entry, i) => (
+          <li>
+            <a class="chapter-card" href={entry.href}>
+              <span class="chapter-card__no" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <span class="chapter-card__title">{entry.title}</span>
+              <span class="chapter-card__arrow" aria-hidden="true">→</span>
+            </a>
+          </li>
+        ))
+      }
+    </ol>
+
+    <p class="back-link"><a class="btn btn--ghost" href={withBase('/notes/')}>← 返回书列表</a></p>
+  </div>
+</BaseLayout>

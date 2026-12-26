@@ -1,0 +1,123 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import EmptyState from '../components/EmptyState.astro';
+import { getLatestNote, getReviews } from '../lib/content';
+import { LIVE_PANELS, PLACEHOLDER_PANELS } from '../lib/market-panels';
+import { withBase } from '../lib/path';
+import manifest from '../../data/snapshots/manifest.json';
+
+const latestReview = getReviews()[0];
+const latestNote = getLatestNote();
+const lives = LIVE_PANELS.length;
+const placeholders = PLACEHOLDER_PANELS.length;
+
+const categories = [
+  { no: '01', name: '市场环境', desc: '恐贪指数、情绪面板与九个市场面板', href: '/market/' },
+  { no: '02', name: '策略', desc: '强更强 ·《战术》的只读说明页', href: '/strategy/stronger/' },
+  { no: '03', name: '复盘', desc: '复盘与计划，按日期翻看', href: '/review/' },
+  { no: '04', name: '工具', desc: '指数均线年度筛选台', href: '/tools/screener/' },
+  { no: '05', name: '知识库', desc: '读书笔记 · 随笔 · 书单 · 技术分析', href: '/notes/' },
+];
+---
+
+<BaseLayout bodyClass="page-home">
+  <section class="home-hero wrap">
+    <div class="home-hero__copy">
+      <p class="eyebrow">JASPER · 个人投研手账</p>
+      <h1>把市场的温度，<br /><em>写进自己的判断。</em></h1>
+      <p class="lead">
+        指数环境、复盘与计划、读书积累 —— 一个人使用的交易工作台。数据是冷的，笔记是自己的。
+      </p>
+    </div>
+    <aside class="home-ledger" aria-label="数据概览">
+      <p class="eyebrow">Ledger Snapshot</p>
+      <p class="home-ledger__date">{manifest.dataCutoff.replaceAll('-', '.')}</p>
+      <p class="home-ledger__caption">当前快照截止</p>
+      <dl class="home-ledger__stats">
+        <div>
+          <dt>市场面板</dt>
+          <dd>09</dd>
+        </div>
+        <div>
+          <dt>已上数据</dt>
+          <dd>{String(lives).padStart(2, '0')}</dd>
+        </div>
+        <div>
+          <dt>说明占位</dt>
+          <dd>{String(placeholders).padStart(2, '0')}</dd>
+        </div>
+      </dl>
+    </aside>
+  </section>
+
+  <section class="home-section wrap" aria-labelledby="home-categories">
+    <div class="section-head">
+      <h2 id="home-categories">工作台的五个入口</h2>
+      <p>从哪一块开始都可以。</p>
+    </div>
+    <div class="category-grid">
+      {
+        categories.map((cat) => (
+          <a class="category-card" href={withBase(cat.href)}>
+            <span class="category-card__no" aria-hidden="true">{cat.no}</span>
+            <span class="category-card__name">{cat.name}</span>
+            <span class="category-card__desc">{cat.desc}</span>
+            <span class="category-card__arrow" aria-hidden="true">进入 →</span>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="home-recent wrap" aria-label="最近更新">
+    {
+      latestReview ? (
+        <a class="recent-card recent-card--review" href={latestReview.href}>
+          <p class="eyebrow">最近复盘</p>
+          <p class="recent-card__date">{latestReview.date}</p>
+          <h2>{latestReview.subtitle ?? '复盘与计划'}</h2>
+          <p class="recent-card__summary">{latestReview.summary}</p>
+          <span class="recent-card__link">读这一篇 →</span>
+        </a>
+      ) : (
+        <div class="recent-card">
+          <p class="eyebrow">最近复盘</p>
+          <EmptyState title="还没有复盘" text="content/review/ 里放下第一篇 YYYY-MM-DD.md 就会出现在这里。" />
+        </div>
+      )
+    }
+    {
+      latestNote ? (
+        <a class="recent-card recent-card--note" href={latestNote.entry.href}>
+          <p class="eyebrow">最近读书笔记</p>
+          <p class="recent-card__date">《{latestNote.book.book}》</p>
+          <h2>{latestNote.entry.title}</h2>
+          <p class="recent-card__summary">{latestNote.book.author ?? '未署名'} · 共 {latestNote.book.count} 篇 · 最近更新 {latestNote.entry.updated || '—'}</p>
+          <span class="recent-card__link">翻这一篇 →</span>
+        </a>
+      ) : (
+        <div class="recent-card">
+          <p class="eyebrow">最近读书笔记</p>
+          <EmptyState title="还没有读书笔记" text="content/notes/<书名>/ 里放下第一篇笔记就会出现在这里。" />
+        </div>
+      )
+    }
+  </section>
+
+  <section class="home-section wrap">
+    <a class="market-gateway" href={withBase('/market/')}>
+      <div class="market-gateway__copy">
+        <p class="eyebrow">市场环境 · 九个面板</p>
+        <h2>先看温度，再看方向。</h2>
+        <p>
+          恐贪指数与情绪面板已上真实数据；指数估值表、板块热力图等七个面板先写清准备看什么。
+        </p>
+      </div>
+      <div class="market-gateway__side" aria-hidden="true">
+        <span><strong>{lives}</strong> 已上数据</span>
+        <span><strong>{placeholders}</strong> 说明占位</span>
+        <span class="market-gateway__arrow">进入总览 →</span>
+      </div>
+    </a>
+  </section>
+</BaseLayout>

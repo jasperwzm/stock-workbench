@@ -1,0 +1,276 @@
+---
+import { NAV_ITEMS, isNavItemActive } from '../lib/navigation';
+import { withBase, stripBase } from '../lib/path';
+import { SITE } from '../lib/site';
+
+let currentPath = '/';
+try {
+  currentPath = stripBase(decodeURIComponent(Astro.url.pathname));
+} catch {
+  currentPath = stripBase(Astro.url.pathname);
+}
+const activeItem = NAV_ITEMS.find((item) => isNavItemActive(currentPath, item));
+const activeKey = activeItem?.key ?? '';
+const isExact = (href: string) => currentPath.replace(/\/+$/, '') === href.replace(/\/+$/, '');
+const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && key !== 'tools';
+---
+
+<header class="site-header" data-site-header>
+  <div class="site-header__inner wrap">
+    <a class="brand" href={withBase('/')} aria-label={`${SITE.name} 首页`}>
+      <span class="brand__mark" aria-hidden="true">J</span>
+      <span class="brand__text">
+        <span class="brand__name">{SITE.name}</span>
+        <span class="brand__tagline">个人投研手账</span>
+      </span>
+    </a>
+
+    <nav class="desktop-nav" aria-label="主导航">
+      <ul class="nav-list">
+        {
+          NAV_ITEMS.map((item) => (
+            <li
+              class:list={['nav-item', { 'is-active': activeKey === item.key }]}
+              data-nav-item
+            >
+              <div class="nav-item__top">
+                <a
+                  class="nav-link"
+                  href={withBase(item.href)}
+                  aria-current={isExact(item.href) ? 'page' : undefined}
+                >
+                  {item.label}
+                </a>
+                {item.children && (
+                  <button
+                    class="nav-caret"
+                    type="button"
+                    aria-expanded="false"
+                    aria-controls={`nav-dropdown-${item.key}`}
+                    aria-label={`展开「${item.label}」菜单`}
+                    data-nav-toggle
+                  >
+                    <span aria-hidden="true">▾</span>
+                  </button>
+                )}
+              </div>
+              {item.children && (
+                <div class="nav-dropdown" id={`nav-dropdown-${item.key}`}>
+                  <p class="nav-dropdown__eyebrow">{item.label}</p>
+                  <ul class:list={['nav-dropdown__list', { 'nav-dropdown__list--grid': item.key === 'market' }]}>
+                    {item.children.map((child) => (
+                      <li>
+                        <a class="nav-dropdown__item" href={withBase(child.href)}>
+                          {child.order != null && (
+                            <span class="nav-dropdown__num" aria-hidden="true">
+                              {String(child.order).padStart(2, '0')}
+                            </span>
+                          )}
+                          <span class="nav-dropdown__label">{child.label}</span>
+                          {child.hint && <span class="nav-dropdown__hint">{child.hint}</span>}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
+    <button
+      class="menu-button"
+      type="button"
+      aria-label="打开菜单"
+      aria-controls="mobile-nav"
+      aria-expanded="false"
+      data-menu-button
+    >
+      <span class="menu-button__lines" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="menu-button__text">菜单</span>
+    </button>
+  </div>
+</header>
+
+<div class="mobile-nav" id="mobile-nav" data-mobile-nav hidden>
+  <button class="mobile-nav__backdrop" type="button" tabindex="-1" aria-label="关闭菜单" data-drawer-close></button>
+  <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="mobile-nav-title">
+    <div class="drawer__head">
+      <h2 id="mobile-nav-title" class="drawer__title">导航</h2>
+      <button class="drawer__close" type="button" aria-label="关闭菜单" data-drawer-close>×</button>
+    </div>
+    <nav aria-label="移动端导航">
+      <ul class="drawer-nav">
+        {
+          NAV_ITEMS.map((item) =>
+            mobileAccordion(item.key, Boolean(item.children)) ? (
+              <li class:list={['drawer-group', { 'is-active': activeKey === item.key }]}>
+                <details data-drawer-group open={activeKey === item.key}>
+                  <summary class="drawer-summary">
+                    <span>{item.label}</span>
+                    <span class="drawer-summary__tail">
+                      <span class="drawer-summary__count">{item.children?.length}</span>
+                      <span class="drawer-chevron" aria-hidden="true">＋</span>
+                    </span>
+                  </summary>
+                  <ul class="drawer-sub">
+                    {item.key === 'market' && (
+                      <li>
+                        <a class="drawer-sublink drawer-sublink--overview" href={withBase('/market/')}>
+                          总览 · 9 个面板
+                        </a>
+                      </li>
+                    )}
+                    {item.children?.map((child) => (
+                      <li>
+                        <a class="drawer-sublink" href={withBase(child.href)}>
+                          {child.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </li>
+            ) : (
+              <li>
+                <a
+                  class:list={['drawer-toplink', { 'is-active': activeKey === item.key }]}
+                  href={withBase(item.href)}
+                  aria-current={isExact(item.href) ? 'page' : undefined}
+                >
+                  {item.label}
+                  <span aria-hidden="true">→</span>
+                </a>
+              </li>
+            ),
+          )
+        }
+      </ul>
+    </nav>
+    <p class="drawer__foot">Jasper交易工作台 · 个人投研手账</p>
+  </div>
+</div>
+
+<script>
+  const header = document.querySelector<HTMLElement>('[data-site-header]');
+
+  if (header) {
+    const items = Array.from(header.querySelectorAll<HTMLElement>('[data-nav-item]'));
+    const closeDesktopMenus = (except?: Element | null) => {
+      for (const item of items) {
+        if (item === except) continue;
+        item.dataset.open = 'false';
+        item.querySelector<HTMLButtonElement>('[data-nav-toggle]')?.setAttribute('aria-expanded', 'false');
+      }
+    };
+
+    for (const item of items) {
+      const button = item.querySelector<HTMLButtonElement>('[data-nav-toggle]');
+      if (!button) continue;
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const willOpen = item.dataset.open !== 'true';
+        closeDesktopMenus(willOpen ? item : null);
+        item.dataset.open = willOpen ? 'true' : 'false';
+        button.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      });
+    }
+
+    document.addEventListener('click', (event) => {
+      if (event.target instanceof Element && !header.contains(event.target)) closeDesktopMenus();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        const open = items.find((item) => item.dataset.open === 'true');
+        if (open) {
+          const b = open.querySelector<HTMLButtonElement>('[data-nav-toggle]');
+          closeDesktopMenus();
+          b?.focus();
+        }
+      }
+    });
+  }
+
+  const layer = document.querySelector<HTMLElement>('[data-mobile-nav]');
+  const menuButton = document.querySelector<HTMLButtonElement>('[data-menu-button]');
+
+  if (layer && menuButton) {
+    const closeButton = layer.querySelector<HTMLButtonElement>('.drawer__close');
+    const details = Array.from(layer.querySelectorAll<HTMLDetailsElement>('[data-drawer-group]'));
+    let lastFocus: HTMLElement | null = null;
+
+    const visibleFocusable = () =>
+      Array.from(
+        layer.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.getClientRects().length > 0);
+
+    const openMenu = () => {
+      lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      layer.hidden = false;
+      document.documentElement.classList.add('nav-open');
+      menuButton.setAttribute('aria-expanded', 'true');
+      closeButton?.focus();
+    };
+
+    const closeMenu = (restoreFocus = true) => {
+      layer.hidden = true;
+      document.documentElement.classList.remove('nav-open');
+      menuButton.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) (lastFocus ?? menuButton).focus();
+    };
+
+    menuButton.addEventListener('click', () => {
+      if (layer.hidden) openMenu();
+      else closeMenu();
+    });
+
+    layer.querySelectorAll<HTMLElement>('[data-drawer-close]').forEach((btn) => {
+      btn.addEventListener('click', () => closeMenu());
+    });
+
+    layer.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((link) => {
+      link.addEventListener('click', () => {
+        lastFocus = null;
+        layer.hidden = true;
+        document.documentElement.classList.remove('nav-open');
+        menuButton.setAttribute('aria-expanded', 'false');
+      });
+    });
+
+    for (const d of details) {
+      d.addEventListener('toggle', () => {
+        if (d.open) for (const other of details) if (other !== d) other.open = false;
+      });
+    }
+
+    document.addEventListener('keydown', (event) => {
+      if (layer.hidden) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMenu();
+        return;
+      }
+      if (event.key === 'Tab') {
+        const focusables = visibleFocusable();
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    });
+
+    window.matchMedia('(min-width: 768px)').addEventListener('change', (ev) => {
+      if (ev.matches && !layer.hidden) closeMenu(false);
+    });
+  }
+</script>

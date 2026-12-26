@@ -1,0 +1,43 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import PageIntro from '../../components/PageIntro.astro';
+import EmptyState from '../../components/EmptyState.astro';
+import { getTechEntries } from '../../lib/content';
+
+const entries = getTechEntries();
+---
+
+<BaseLayout title="技术分析" description="技术分析知识库，按主题平铺。">
+  <div class="wrap page">
+    <Breadcrumbs items={[{ label: '知识库', href: '/notes/' }, { label: '技术分析' }]} />
+    <PageIntro
+      eyebrow="知识库 · 技术分析"
+      title="技术分析"
+      lead="把自己积累的概念、规则、心得，一个主题一个 Markdown。一期平铺，按 order / 文件名排列。"
+    >
+      <p class="collection-meta">共 {entries.length} 个主题</p>
+    </PageIntro>
+
+    {
+      entries.length > 0 ? (
+        <ol class="index-list">
+          {entries.map((entry, i) => (
+            <li>
+              <a class="index-row" href={entry.href}>
+                <span class="index-row__no" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+                <span class="index-row__body">
+                  <span class="index-row__title">{entry.title}</span>
+                  <span class="index-row__summary">{entry.summary}</span>
+                </span>
+                <span class="index-row__arrow" aria-hidden="true">→</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <EmptyState title="还没有技术分析笔记" text="在 content/tech/ 里放一个主题的 .md 文件就会出现在这里。" />
+      )
+    }
+  </div>
+</BaseLayout>

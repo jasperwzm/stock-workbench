@@ -1,0 +1,47 @@
+---
+interface Props {
+  methods: string[];
+  source: string;
+  sourceUrl?: string;
+  cutoff: string;
+  scopeNotes?: string[];
+  /** 页面上用于 aria-labelledby 的唯一后缀（slug） */
+  idSuffix?: string;
+}
+const { methods, source, sourceUrl, cutoff, scopeNotes = [], idSuffix = 'data' } = Astro.props;
+const headingId = `data-notes-${idSuffix}`;
+---
+
+<section class="data-notes" aria-labelledby={headingId}>
+  <div class="data-notes__head">
+    <p class="eyebrow">口径与来源</p>
+    <h2 id={headingId} class="section-title">数据说明</h2>
+  </div>
+  <ul class="method-list">
+    {methods.map((m) => <li>{m}</li>)}
+  </ul>
+  {scopeNotes.length > 0 && (
+    <ul class="scope-list">
+      {scopeNotes.map((note) => <li>{note}</li>)}
+    </ul>
+  )}
+  <dl class="data-freshness">
+    <div>
+      <dt>数据来源</dt>
+      <dd>
+        {source}
+        {sourceUrl && (
+          <a href={sourceUrl} target="_blank" rel="noopener noreferrer">查看来源 ↗</a>
+        )}
+      </dd>
+    </div>
+    <div>
+      <dt>数据截止 / 更新时间</dt>
+      <dd>{cutoff === '—' ? '尚未接入' : cutoff}</dd>
+    </div>
+    <div>
+      <dt>更新方式</dt>
+      <dd>一期 · 手工快照</dd>
+    </div>
+  </dl>
+</section>

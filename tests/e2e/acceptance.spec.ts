@@ -1,0 +1,252 @@
+import { expect, test } from '@playwright/test';
+import fs from 'node:fs';
+
+const BASE = 'http://127.0.0.1:4321/stock-workbench';
+const STORAGE_KEY = 'stock-workbench:screener:v1';
+
+test('导航与首页（验收 2、6）', async ({ page }) => {
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  await expect(page).toHaveTitle(/Jasper交易工作台/);
+  await expect(page.locator('.desktop-nav .nav-link')).toHaveText([
+    '市场环境',
+    '策略',
+    '复盘',
+    '工具',
+    '知识库',
+  ]);
+
+  // 悬停展开——9 个面板直达
+  await page.locator('.desktop-nav .nav-link').first().hover();
+  await expect(page.locator('#nav-dropdown-market')).toBeVisible();
+  await expect(page.locator('#nav-dropdown-market .nav-dropdown__label')).toHaveCount(9);
+  await page.locator('#nav-dropdown-market').getByRole('link', { name: /恐贪指数/ }).click();
+  await expect(page).toHaveURL(/\/market\/fear-greed\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: '恐贪指数' })).toBeVisible();
+  await expect(page.locator('.data-freshness')).toContainText('2026-12-25');
+  await expect(page.locator('.data-freshness')).toContainText('聚变智研');
+
+  // 首页：5 个入口、最近复盘 / 最近读书笔记、市场环境入口
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  await expect(page.locator('.category-card')).toHaveCount(5);
+  await expect(page.locator('.recent-card')).toHaveCount(2);
+  await expect(page.locator('.recent-card--review')).toContainText('2026-12-25');
+  await expect(page.locator('.recent-card--note')).toContainText('示例书');
+  await expect(page.locator('.market-gateway')).toContainText('市场环境');
+});
+
+test('手机抽屉 + 手风琴 + 点链关闭（验收 1、2）', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  await expect(page.locator('.desktop-nav')).toBeHidden();
+  await page.locator('[data-menu-button]').click();
+  await expect(page.locator('#mobile-nav')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('nav-open'))).toBe(true);
+
+  // 三个手风琴组（市场环境 / 策略 / 知识库）+ 复盘 / 工具直接链接
+  await expect(page.locator('.drawer-summary')).toHaveCount(3);
+  await expect(page.locator('.drawer-toplink')).toHaveCount(2);
+  await page.locator('.drawer-summary').first().click();
+  await expect(page.locator('.drawer-sub a:visible')).toHaveCount(10); // 总览 + 9 个面板
+  const heights = await page.locator('.drawer-sub a:visible').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+  expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+
+  await page.locator('.drawer-sub a:visible').filter({ hasText: '情绪面板' }).first().click();
+  await expect(page).toHaveURL(/\/market\/sentiment\/$/);
+  await expect(page.locator('#mobile-nav')).toBeHidden();
+  await expect(page.locator('.drawer-sub a:visible')).toHaveCount(0); // 抽屉隐藏后不再有可见子链接
+  await expect(page.getByRole('heading', { level: 1, name: '情绪面板' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
+
+test('写作类列表 / 详情 / 书单 / 强更强（验收 5）', async ({ page }) => {
+  await page.goto(`${BASE}/review/`, { waitUntil: 'networkidle' });
+  await expect(page.locator('.timeline-item')).toHaveCount(2);
+  await page.locator('.timeline-item').first().getByRole('link').click();
+  await expect(page).toHaveURL(/\/review\/2026-12-25\/$/);
+  await expect(page.locator('.prose')).toBeVisible();
+  await expect(page.locator('.prev-next')).toBeVisible();
+  await page.locator('.prev-next a').click();
+  await expect(page).toHaveURL(/\/review\/2026-12-24\/$/);
+
+  await page.goto(`${BASE}/notes/`, { waitUntil: 'networkidle' });
+  await page.locator('.book-card').filter({ hasText: '《示例书》' }).first().click();
+  await expect(page.locator('.chapter-card')).toHaveCount(2);
+  await page.locator('.chapter-card').first().click();
+  await expect(page.locator('.prose')).toBeVisible();
+  await page.getByRole('link', { name: /返回本书/ }).click();
+  await expect(page).toHaveURL(/\/notes\/%E7%A4%BA%E4%BE%8B%E4%B9%A6\/$/);
+
+  await page.goto(`${BASE}/bookshelf/`, { waitUntil: 'networkidle' });
+  await expect(page.locator('.shelf-group h2')).toHaveText(['在读', '想读', '已读']);
+  await expect(page.locator('.shelf-group').nth(0).locator('.shelf-item__note')).toBeVisible();
+  await page.locator('.shelf-group').nth(0).locator('.shelf-item__note').click();
+  await expect(page).toHaveURL(/\/notes\/.+01-/);
+
+  await page.goto(`${BASE}/strategy/stronger/`, { waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { level: 1, name: '强更强' })).toBeVisible();
+  await expect(page.locator('.prose')).toContainText('顺指数做波段');
+});
+
+test('筛选台：预置 golden / 编辑自动存 / 刷新不丢 / 视图管理（验收 3）', async ({ page }) => {
+  await page.goto(`${BASE}/tools/screener/`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.screener');
+  await expect(page.locator('.view-tab')).toHaveText([
+    '上证 · EMA5 多头',
+    '创业板 · EMA5 多头',
+    '混合 · 上证EMA20 + 创业板5/20',
+  ]);
+  await expect(page.locator('.chart-summary')).toContainText('累计 3051 天');
+  await expect(page.locator('.chart-summary')).toContainText('2006 年，178 天');
+  await page.locator('.view-tab').nth(1).click();
+  await expect(page.locator('.chart-summary')).toContainText('累计 1332 天');
+  await expect(page.locator('.chart-summary')).toContainText('2013 年，145 天');
+  await page.locator('.view-tab').nth(2).click();
+  await expect(page.locator('.chart-summary')).toContainText('累计 1202 天');
+  await expect(page.locator('.chart-summary')).toContainText('2015 年，114 天');
+
+  // 编辑条件 + 自动保存 + 刷新不丢
+  await page.locator('.view-tab').nth(0).click();
+  await page.getByLabel('上证 EMA50', { exact: true }).uncheck();
+  await expect(page.locator('.condition-card__head span').first()).toHaveText('1 条');
+  await page.locator('.view-tab').nth(2).click();
+  await expect(page.locator('.condition-list')).toHaveCount(1);
+  await page.getByLabel('混合条件第 1 条：比较符').selectOption('lt');
+  const stored = await page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY);
+  expect(stored).toContain('"op":"lt"');
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForSelector('.screener');
+  await expect(page.locator('.view-tab')).toHaveCount(3);
+  await expect(page.locator('.view-tab').nth(2)).toHaveAttribute('aria-pressed', 'true');
+
+  // 管理视图：改名 / 新增 / 复制 / 上下移 / 删除
+  await page.getByRole('button', { name: '管理视图' }).click();
+  const input = page.locator('#view-manager .text-input');
+  await input.fill('改名后的视图');
+  await input.press('Enter');
+  await expect(page.locator('.view-tab').nth(2)).toHaveText('改名后的视图');
+
+  await page.getByRole('button', { name: '＋ 新增视图' }).click();
+  await expect(page.locator('.view-tab')).toHaveCount(4);
+  await expect(page.locator('.view-tab').nth(3)).toContainText('新视图');
+  await page.getByRole('button', { name: '复制当前' }).click();
+  await expect(page.locator('.view-tab')).toHaveCount(5);
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: '删除', exact: true }).click();
+  await expect(page.locator('.view-tab')).toHaveCount(4);
+
+  // 恢复默认预置
+  await expect(page.locator('#view-manager')).toBeVisible();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: '恢复默认预置' }).click();
+  await expect(page.locator('.view-tab')).toHaveText([
+    '上证 · EMA5 多头',
+    '创业板 · EMA5 多头',
+    '混合 · 上证EMA20 + 创业板5/20',
+  ]);
+});
+
+test('筛选台：一键多头排列与 CSV / PNG / JSON 导入导出（验收 3）', async ({ page, context }) => {
+  await page.goto(`${BASE}/tools/screener/`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.screener');
+
+  // 把上证选中的 50 放回、补 10 / 20，再一键多头排列
+  await page.getByLabel('上证 EMA10', { exact: true }).check();
+  await page.getByLabel('上证 EMA20', { exact: true }).check();
+  await page.getByRole('button', { name: '一键多头排列' }).click();
+  await expect(page.locator('.condition-card__head span').first()).toHaveText('4 条');
+  const afterBullish = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}').views[0].indices.sh.conditions.map((c: { left: string; op: string; right: string }) => [c.left, c.op, c.right]), STORAGE_KEY);
+  expect(afterBullish).toEqual([
+    ['close', 'gt', 'ema5'],
+    ['ema5', 'gt', 'ema10'],
+    ['ema10', 'gt', 'ema20'],
+    ['ema20', 'gt', 'ema50'],
+  ]);
+
+  // 导出 CSV / PNG
+  const csvDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: '导出 CSV' }).click();
+  const csv = await csvDownload;
+  expect(csv.suggestedFilename()).toContain('年度明细');
+  const csvPath = await csv.path();
+  const text = fs.readFileSync(csvPath, 'utf8');
+  expect(text.includes('视图')).toBe(true);
+  expect(text).toContain('合计');
+  expect(text).toContain('2026*');
+
+  const pngDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: '导出 PNG' }).click();
+  const png = await pngDownload;
+  expect(png.suggestedFilename()).toMatch(/\.png$/);
+  expect(fs.readFileSync(await png.path()).subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+
+  // 导出配置 JSON → 改个名字导入回来
+  await page.getByRole('button', { name: '管理视图' }).click();
+  const jsonDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: '导出配置 JSON' }).click();
+  const jsonFile = await jsonDownload;
+  const rawConfig = JSON.parse(fs.readFileSync(await jsonFile.path(), 'utf8'));
+  rawConfig.views[0].title = '导入后的名字';
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.locator('#view-manager input[type=file]').setInputFiles({
+    name: 'screener-config.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(rawConfig)),
+  });
+  await expect(page.locator('.screener-notice')).toContainText('已导入 3 个视图');
+  await expect(page.locator('.view-tab').first()).toHaveText('导入后的名字');
+
+  // 坏文件不覆盖
+  await page.getByRole('button', { name: '管理视图' }).click();
+  await page.locator('#view-manager input[type=file]').setInputFiles({
+    name: 'bad.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{bad json'),
+  });
+  await expect(page.locator('.screener-notice')).toContainText('当前视图没有被改动');
+  await expect(page.locator('.view-tab').first()).toHaveText('导入后的名字');
+
+  void context;
+});
+
+test('九个面板可打开 · 情绪面板有数据与范围切换（验收 4）', async ({ page }) => {
+  await page.goto(`${BASE}/market/`, { waitUntil: 'networkidle' });
+  await expect(page.locator('.panel-card')).toHaveCount(9);
+  await expect(page.locator('.panel-card .tag--live')).toHaveCount(2);
+  await expect(page.locator('.panel-card .tag--placeholder')).toHaveCount(7);
+  const names = await page.locator('.panel-card__name').allInnerTexts();
+  expect(names).toEqual([
+    '恐贪指数',
+    '情绪面板',
+    '指数估值表',
+    '板块热力图',
+    '市场全景图',
+    '四市场温度计',
+    '市场整体概况',
+    '美股面板',
+    '相对强度 RPS',
+  ]);
+  await page.locator('.panel-card').nth(1).click();
+  await expect(page.locator('.snapshot-grid')).toContainText('713');
+  await expect(page.locator('.snapshot-grid')).toContainText('4,450');
+  await expect(page.locator('.snapshot-grid')).toContainText('29 : 94');
+  await expect(page.locator('.echart')).toHaveCount(2);
+  await page.getByRole('button', { name: '近 3 年' }).click();
+  await expect(page.locator('.echart').first()).toHaveAttribute('aria-label', /近 3 年/);
+  await expect(page.locator('.sentiment-range__hint')).toContainText('截至 2026-12-25');
+
+  for (const [slug, label] of [
+    ['valuation', '指数估值表'],
+    ['sector-heatmap', '板块热力图'],
+    ['panorama', '市场全景图'],
+    ['temperature', '四市场温度计'],
+    ['overall', '市场整体概况'],
+    ['us', '美股面板'],
+    ['rps', '相对强度 RPS'],
+  ] as const) {
+    await page.goto(`${BASE}/market/${slug}/`, { waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible();
+    await expect(page.locator('.placeholder-box')).toContainText('口径待定，暂未接入');
+    await expect(page.locator('.panel-pill')).toHaveCount(9);
+  }
+});

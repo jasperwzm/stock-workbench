@@ -1,0 +1,29 @@
+---
+import { MARKET_PANELS } from '../lib/market-panels';
+import { withBase } from '../lib/path';
+
+interface Props {
+  current: string;
+}
+const { current } = Astro.props;
+---
+
+<nav class="panel-switcher" aria-label="市场环境面板切换">
+  <p class="panel-switcher__label">九个面板 · 同级切换</p>
+  <ul class="panel-switcher__list">
+    {
+      MARKET_PANELS.map((p) => (
+        <li>
+          <a
+            class:list={['panel-pill', { 'is-current': p.slug === current }]}
+            href={withBase(`/market/${p.slug}/`)}
+            aria-current={p.slug === current ? 'page' : undefined}
+          >
+            <span class="panel-pill__num" aria-hidden="true">{String(p.order).padStart(2, '0')}</span>
+            <span>{p.name}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>

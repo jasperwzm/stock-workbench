@@ -2,12 +2,13 @@
 
 个人自用的股票投研工作台，公网地址（上线后）：<https://jasperwzm.github.io/stock-workbench/>
 
-> 当前状态：**一期筹备中**——仓库骨架已建，站点尚未搭建。
+> 当前状态：**一期静态站已实现**——等待推送到 main 后由 GitHub Actions 发布到 GitHub Pages。
 
 ## 文档
 
 - [技术方案](./docs/技术方案.md)（全四期）
 - [阶段一需求分析](./docs/阶段一需求分析.md)
+- [阶段一编码计划](./docs/阶段一编码计划.md)
 - [阶段规划](./docs/阶段规划.md)
 - [功能清单](./docs/功能清单.md)
 - [参考网站](./docs/参考网站.md)
@@ -16,7 +17,7 @@
 
 | 阶段 | 内容 | 状态 |
 | --- | --- | --- |
-| 一期 | 纯静态站上线（Astro + React 岛 + ECharts 本地打包，GitHub Pages） | 筹备中 |
+| 一期 | 纯静态站上线（Astro + React 岛 + ECharts 本地打包，GitHub Pages） | 已实现 · 待部署 |
 | 二期 | 写作在线编辑 / 新建 / 保存，筛选台视图云端同步，数据自动更新，备份与恢复 | 未开始 |
 | 三期 | 策略配置、回测与调参、选股扫描器、候选池、成交导入、组合跟踪、站内提醒 | 未开始 |
 | 四期 | 盘中实时行情、微信推送、AI 解读、港美股 / 更多指数、移动端图表增强 | 未开始 |
@@ -51,4 +52,20 @@ stock-workbench/
 
 ## 本地开发
 
-待一期站点搭建后补充（`npm run dev` 等）。
+需要 Node ≥ 22.12。
+
+```bash
+npm ci
+npm run dev        # 本地开发（带 /stock-workbench/ 前缀）
+npm run check      # astro check
+npm test           # vitest 纯函数 / 数据 / 配置测试
+npm run build      # 静态构建到 dist/
+npm run preview    # 预览构建产物
+npm run test:e2e   # Playwright 验收；本机用系统 Chrome（PW_CHANNEL=chromium 可用自带浏览器）
+```
+
+- 数据快照字段说明见 [data/schema/snapshots.md](./data/schema/snapshots.md)；
+- 一期数据为手工快照，重跑 `scripts/snapshots/build_snapshots.py --source <日线目录>` 后再构建；
+- 内容放在 `content/`（目录与 frontmatter 约定见阶段一需求分析第六节）；改完 push，Actions 自动发布。
+- 写作列表现有内容均为**示例**，上线前可直接替换。
+- 一期只做浅色；绿色只用于「涨 / 跌」数据语义（红涨绿跌），其余用墨黑 + 暖金。

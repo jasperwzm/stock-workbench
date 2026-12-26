@@ -1,0 +1,182 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import PageIntro from '../../components/PageIntro.astro';
+import DataNotes from '../../components/DataNotes.astro';
+import PanelSwitcher from '../../components/PanelSwitcher.astro';
+import SentimentCharts from '../../islands/SentimentCharts';
+import { MARKET_PANELS } from '../../lib/market-panels';
+import { fmtCount, latestSentiment, limitRatioLabel, parseSentimentRows } from '../../lib/sentiment';
+import manifest from '../../../data/snapshots/manifest.json';
+import fearGreed from '../../../data/snapshots/fear-greed.json';
+import sentimentRaw from '../../../data/snapshots/sentiment.json';
+
+export function getStaticPaths() {
+  return MARKET_PANELS.map((panel) => ({ params: { slug: panel.slug }, props: { panel } }));
+}
+
+const { panel } = Astro.props;
+const sentimentRows = parseSentimentRows(sentimentRaw as { rows: unknown[][] });
+const latest = latestSentiment(sentimentRows);
+const value = Math.max(0, Math.min(100, fearGreed.value));
+---
+
+<BaseLayout title={panel.name} description={`${panel.name} · ${panel.tagline}`}>
+  <article class="wrap market-panel">
+    <Breadcrumbs items={[{ label: '市场环境', href: '/market/' }, { label: panel.name }]} />
+    <PageIntro eyebrow={`市场环境 · 面板 ${String(panel.order).padStart(2, '0')} / 09`} title={panel.name} lead={panel.tagline}>
+      <div class="panel-meta-row">
+        <span class:list={['tag', panel.status === 'live' ? 'tag--live' : 'tag--placeholder']}>
+          {panel.statusLabel}
+        </span>
+        <span class="panel-meta-row__cutoff">数据截止 {panel.cutoff}</span>
+      </div>
+    </PageIntro>
+
+    <section class="reading-section" aria-labelledby="reading-title">
+      <div class="section-head">
+        <h2 id="reading-title" class="section-title">指标与读法</h2>
+        <p>这个面板看什么</p>
+      </div>
+      <p class="lead">{panel.intro}</p>
+      <ol class="reading-grid">
+        {
+          panel.readings.map((reading, i) => (
+            <li class="reading-item">
+              <span class="reading-item__num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <h3>{reading.title}</h3>
+              <p>{reading.text}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    {
+      panel.slug === 'fear-greed' && (
+        <section class="panel-main fear-section" aria-labelledby="fear-live-title">
+          <div class="section-head">
+            <h2 id="fear-live-title" class="section-title">最新读数</h2>
+            <p>只做最新值快照</p>
+          </div>
+          <div class="fear-card">
+            <div class="fear-card__value">
+              <p class="eyebrow">A 股 · 上证宏观恐贪</p>
+              <p class="fear-number">{fearGreed.value}<span>/ 100</span></p>
+              <p class="fear-status">{fearGreed.status}</p>
+              <p class="fear-date">
+                <time datetime={fearGreed.date}>{fearGreed.date}</time> · {fearGreed.scope}
+              </p>
+            </div>
+            <div class="fear-gauge-wrap">
+              <div
+                class="fear-gauge"
+                role="img"
+                aria-label={`恐贪指数 ${fearGreed.value}，状态：${fearGreed.status}，数据日期 ${fearGreed.date}`}
+              >
+                <div class="fear-gauge__bar"><span class="fear-gauge__pin" style={`left:${value}%`}></span></div>
+                <div class="fear-gauge__labels" aria-hidden="true">
+                  <span>0 · 恐惧</span><span>50</span><span>贪婪 · 100</span>
+                </div>
+              </div>
+              <p class="fear-gauge__note">数值越高越贪婪，越低越恐惧。一期只看最新值，没有历史曲线。</p>
+            </div>
+          </div>
+          <p class="panel-smallprint">来源：{fearGreed.source} · 数据日期：{fearGreed.date} · 不是韭圈儿口径，两套数值不混用。</p>
+        </section>
+      )
+    }
+
+    {
+      panel.slug === 'sentiment' && latest && (
+        <>
+          <section class="panel-main sentiment-section" aria-labelledby="sentiment-snapshot-title">
+            <div class="section-head">
+              <h2 id="sentiment-snapshot-title" class="section-title">最新交易日快照</h2>
+              <p>{latest.date} · 沪深 A 股全市场</p>
+            </div>
+            <dl class="snapshot-grid">
+              <div class="snapshot-card snapshot-card--up">
+                <dt>上涨家数</dt>
+                <dd>{fmtCount(latest.up)}</dd>
+              </div>
+              <div class="snapshot-card snapshot-card--down">
+                <dt>下跌家数</dt>
+                <dd>{fmtCount(latest.down)}</dd>
+              </div>
+              <div class="snapshot-card">
+                <dt>平盘家数</dt>
+                <dd>{fmtCount(latest.flat)}</dd>
+              </div>
+              <div class="snapshot-card snapshot-card--up">
+                <dt>涨停家数</dt>
+                <dd>{fmtCount(latest.limitUp)}</dd>
+              </div>
+              <div class="snapshot-card snapshot-card--down">
+                <dt>跌停家数</dt>
+                <dd>{fmtCount(latest.limitDown)}</dd>
+              </div>
+              <div class="snapshot-card">
+                <dt>涨跌停比（涨停 : 跌停）</dt>
+                <dd class="snapshot-card__ratio">{limitRatioLabel(latest.limitUp, latest.limitDown)}</dd>
+              </div>
+            </dl>
+            <p class="panel-smallprint">
+              数据截止 {latest.date} · 交易家数 {fmtCount(latest.tradingCount)} · 范围为沪深 A 股（含 ST，不含北交所，剔除停牌）
+            </p>
+          </section>
+
+          <SentimentCharts client:load rows={sentimentRows} cutoff={manifest.dataCutoff} />
+        </>
+      )
+    }
+
+    {
+      panel.status === 'placeholder' && (
+        <>
+          <section class="panel-main placeholder-panel" aria-labelledby="placeholder-title">
+            <div class="section-head">
+              <h2 id="placeholder-title" class="section-title">数据区</h2>
+              <p>说明占位</p>
+            </div>
+            <div class="placeholder-box">
+              <p class="placeholder-box__mark" aria-hidden="true">◇</p>
+              <p class="placeholder-box__title">口径待定，暂未接入</p>
+              <p class="placeholder-box__text">这个面板还没有上真实数据。下面先写清楚准备看什么、计划放哪些指标 / 图表。</p>
+            </div>
+          </section>
+
+          <section class="plan-section" aria-labelledby="plan-title">
+            <div class="section-head">
+              <h2 id="plan-title" class="section-title">计划放的指标 / 图表</h2>
+              <p>口径待定</p>
+            </div>
+            <div class="plan-grid">
+              {
+                panel.plans.map((plan) => (
+                  <section class="plan-card">
+                    <h3>{plan.title}</h3>
+                    <ul>
+                      {plan.items.map((item) => <li>{item}</li>)}
+                    </ul>
+                  </section>
+                ))
+              }
+            </div>
+          </section>
+        </>
+      )
+    }
+
+    <DataNotes
+      methods={panel.methods}
+      source={panel.source}
+      sourceUrl={panel.sourceUrl}
+      cutoff={panel.cutoff}
+      scopeNotes={panel.scopeNotes}
+      idSuffix={panel.slug}
+    />
+
+    <PanelSwitcher current={panel.slug} />
+  </article>
+</BaseLayout>

@@ -1,0 +1,33 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import EmptyState from '../../components/EmptyState.astro';
+import { getStrongerPage } from '../../lib/content';
+import { renderMarkdown } from '../../lib/markdown';
+
+const page = getStrongerPage();
+---
+
+<BaseLayout title={page?.title ?? '强更强'}>
+  <article class="wrap reading-page">
+    <Breadcrumbs items={[{ label: '策略' }, { label: '强更强' }]} />
+    {
+      page ? (
+        <>
+          <header class="reading-head">
+            <p class="eyebrow">策略 · 只读说明</p>
+            <h1 class="reading-title">{page.title}</h1>
+            <p class="reading-date">《战术》顺指数波段主策略</p>
+          </header>
+          <div class="prose" set:html={renderMarkdown(page.body)} />
+          <aside class="callout">
+            <p class="callout__title">读这一页之前</p>
+            <p>一期只做只读说明，整理《战术》的规则、指标、买卖条件与要点；参数配置与回测放在三期。</p>
+          </aside>
+        </>
+      ) : (
+        <EmptyState title="强更强说明页还没有内容" text="在 content/strategy/stronger.md 里放入整理后的说明即可。" />
+      )
+    }
+  </article>
+</BaseLayout>

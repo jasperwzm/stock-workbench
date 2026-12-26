@@ -1,0 +1,44 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import PageIntro from '../../components/PageIntro.astro';
+import { MARKET_PANELS, LIVE_PANELS, PLACEHOLDER_PANELS } from '../../lib/market-panels';
+import { withBase } from '../../lib/path';
+import manifest from '../../../data/snapshots/manifest.json';
+---
+
+<BaseLayout title="市场环境" description="市场环境总览：恐贪指数、情绪面板等九个面板入口。">
+  <div class="wrap page">
+    <Breadcrumbs items={[{ label: '市场环境' }]} />
+    <PageIntro
+      eyebrow="市场环境 · 总览"
+      title="市场环境"
+      lead="九个面板，固定顺序、各自成页。先看市场情绪的温度，再看估值、板块与市场宽度 —— 每个面板都写清它准备看什么、数据从哪来、截止到哪一天。"
+    >
+      <p class="collection-meta">数据截止 {manifest.dataCutoff} · {LIVE_PANELS.length} 个已上数据 · {PLACEHOLDER_PANELS.length} 个说明占位</p>
+    </PageIntro>
+
+    <div class="panel-grid">
+      {
+        MARKET_PANELS.map((panel) => (
+          <a class:list={['panel-card', `panel-card--${panel.status}`]} href={withBase(`/market/${panel.slug}/`)}>
+            <span class="panel-card__top">
+              <span class="panel-card__num" aria-hidden="true">{String(panel.order).padStart(2, '0')}</span>
+              <span class:list={['tag', panel.status === 'live' ? 'tag--live' : 'tag--placeholder']}>
+                {panel.statusLabel}
+              </span>
+            </span>
+            <span class="panel-card__name">{panel.name}</span>
+            <span class="panel-card__tagline">{panel.tagline}</span>
+            <span class="panel-card__arrow" aria-hidden="true">查看面板 →</span>
+          </a>
+        ))
+      }
+    </div>
+
+    <p class="panel-grid__note">
+      已上数据：恐贪指数（聚变智研最新值）与情绪面板（涨跌家数 / 涨跌停家数）。
+      其余七个为说明占位：写清准备看什么、计划放哪些指标 / 图表，数据区标「口径待定，暂未接入」。
+    </p>
+  </div>
+</BaseLayout>

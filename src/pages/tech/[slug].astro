@@ -1,0 +1,31 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import PrevNext from '../../components/PrevNext.astro';
+import { getTechEntries, getTechNeighbors } from '../../lib/content';
+import { renderMarkdown } from '../../lib/markdown';
+
+export function getStaticPaths() {
+  return getTechEntries().map((entry) => {
+    const { previous, next } = getTechNeighbors(entry.slug);
+    return { params: { slug: entry.slug }, props: { entry, previous, next } };
+  });
+}
+
+const { entry, previous, next } = Astro.props;
+---
+
+<BaseLayout title={entry.title}>
+  <article class="wrap reading-page">
+    <Breadcrumbs items={[{ label: '知识库', href: '/notes/' }, { label: '技术分析', href: '/tech/' }, { label: entry.title }]} />
+    <header class="reading-head">
+      <p class="eyebrow">知识库 · 技术分析</p>
+      <h1 class="reading-title">{entry.title}</h1>
+    </header>
+    <div class="prose" set:html={renderMarkdown(entry.body)} />
+    <PrevNext
+      previous={previous ? { label: previous.title, href: previous.href } : undefined}
+      next={next ? { label: next.title, href: next.href } : undefined}
+    />
+  </article>
+</BaseLayout>

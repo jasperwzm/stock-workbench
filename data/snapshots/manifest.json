@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-26",
+  "dataCutoff": "2026-12-25",
+  "files": [
+    {
+      "path": "screener/sh000001.json",
+      "kind": "index-daily",
+      "name": "上证指数",
+      "code": "sh000001",
+      "start": "1990-12-19",
+      "end": "2026-12-25",
+      "rowCount": 8793,
+      "source": "上交所行情站日线接口（覆盖沪深指数）"
+    },
+    {
+      "path": "screener/sz399006.json",
+      "kind": "index-daily",
+      "name": "创业板指",
+      "code": "sz399006",
+      "start": "2010-06-01",
+      "end": "2026-12-25",
+      "rowCount": 4025,
+      "source": "上交所行情站日线接口（覆盖沪深指数）"
+    },
+    {
+      "path": "sentiment.json",
+      "kind": "market-breadth",
+      "name": "沪深 A 股市场广度",
+      "start": "2010-01-04",
+      "end": "2026-12-25",
+      "rowCount": 4124,
+      "source": "baostock 全市场快照（2010-01-04 至 2026-09-24）＋通达信日线盘后包（2026-09-28 至 2026-12-25）"
+    },
+    {
+      "path": "fear-greed.json",
+      "kind": "fear-greed-latest",
+      "name": "A 股上证宏观恐贪（最新值）",
+      "date": "2026-12-25",
+      "rowCount": 1,
+      "source": "聚变智研 FusionIntel 公共接口"
+    }
+  ],
+  "definitions": {
+    "ma": "maN = 最近 N 个交易日收盘价的算术平均；窗口内数据不足时为空。",
+    "ema": "emaN 以最早一条收盘价为初值递推：EMA(t) = close(t) × 2/(N+1) + EMA(t−1) × (N−1)/(N+1)。",
+    "conditionNull": "某条条件遇到空值，则该条条件不成立。",
+    "breadthScope": "沪深 A 股（含 ST；不含北交所；剔除停牌）",
+    "breadthLimit": "涨停 / 跌停为收盘封板口径，按各板块当日适用的涨跌幅限制计算；含 ST。"
+  },
+  "notes": [
+    "一期为手工快照：scripts/snapshots/build_snapshots.py 从本机已有 a-stock-data 日线 / 广度 CSV 生成。",
+    "页面显示的截止日来自快照，不取浏览器当天日期。",
+    "页面不再提供选择数据目录 / 选择 CSV 文件。"
+  ]
+}

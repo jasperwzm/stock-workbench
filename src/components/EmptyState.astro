@@ -1,0 +1,14 @@
+---
+interface Props {
+  title?: string;
+  text?: string;
+}
+const { title = '这里还没有内容', text = '接下来写入的 Markdown 会出现在这里。' } = Astro.props;
+---
+
+<div class="empty-state">
+  <p class="empty-state__mark" aria-hidden="true">○</p>
+  <p class="empty-state__title">{title}</p>
+  <p class="empty-state__text">{text}</p>
+  <slot />
+</div>

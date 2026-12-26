@@ -1,0 +1,33 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import PrevNext from '../../components/PrevNext.astro';
+import { getReviewNeighbors, getReviews } from '../../lib/content';
+import { renderMarkdown } from '../../lib/markdown';
+
+export function getStaticPaths() {
+  return getReviews().map((review) => {
+    const { previous, next } = getReviewNeighbors(review.date);
+    return { params: { date: review.date }, props: { review, previous, next } };
+  });
+}
+
+const { review, previous, next } = Astro.props;
+const label = (r: { date: string; subtitle?: string }) => `${r.date}${r.subtitle ? ` · ${r.subtitle}` : ''}`;
+---
+
+<BaseLayout title={`${review.date}${review.subtitle ? ` · ${review.subtitle}` : ''}`}>
+  <article class="wrap reading-page">
+    <Breadcrumbs items={[{ label: '复盘', href: '/review/' }, { label: review.date }]} />
+    <header class="reading-head">
+      <p class="eyebrow">复盘与计划</p>
+      <h1 class="reading-title">{review.subtitle ?? '复盘与计划'}</h1>
+      <p class="reading-date"><time datetime={review.date}>{review.date}</time></p>
+    </header>
+    <div class="prose" set:html={renderMarkdown(review.body)} />
+    <PrevNext
+      previous={previous ? { label: label(previous), href: previous.href } : undefined}
+      next={next ? { label: label(next), href: next.href } : undefined}
+    />
+  </article>
+</BaseLayout>
