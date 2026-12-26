@@ -50,6 +50,12 @@ stock-workbench/
 - 成本：托管只用免费额度（0 元，不买域名、不租服务器）；四期 LLM 为自备 Key 按量付费。
 - 视觉：墨黑 + 暖金，浅色底；只有「涨 / 跌」数据语义允许红绿，其他任何地方不用绿色系。
 
+## 首次上线（一次性）
+
+仓库的 Settings → Pages → Build and deployment → Source 选 **GitHub Actions**。这一步需要仓库管理员在网页上点；GITHUB_TOKEN 没有 administration 权限，不能由 workflow 首次开通。设好后，推 `main` 或手动跑 Deploy to GitHub Pages workflow 即可。
+
+公网地址：<https://jasperwzm.github.io/stock-workbench/>
+
 ## 本地开发
 
 需要 Node ≥ 22.12。

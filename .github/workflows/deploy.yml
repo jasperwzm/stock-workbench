@@ -44,9 +44,8 @@ jobs:
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
-        with:
-          # 仓库还没开过 Pages 时，由这个 workflow 通过 GITHUB_TOKEN 打开（source = GitHub Actions）
-          enablement: true
+        # 首次上线前需在仓库 Settings → Pages 把 Source 设为 GitHub Actions。
+        # GITHUB_TOKEN 没有 administration 权限，不能用 configure-pages 的 enablement 自动首次开通。
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
