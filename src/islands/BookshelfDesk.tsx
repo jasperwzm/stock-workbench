@@ -1087,7 +1087,7 @@ export default function BookshelfDesk() {
           </div>
 
           {conflict && conflictOpen && (
-            <div className="fixed inset-0 z-[160] grid place-items-center bg-[rgba(27,22,13,0.46)] p-4" role="dialog" aria-modal="true" aria-labelledby="shelf-conflict-title">
+            <div className="fixed inset-0 z-[160] grid place-items-center bg-overlay p-4" role="dialog" aria-modal="true" aria-labelledby="shelf-conflict-title">
               <div className="max-h-[90vh] w-full max-w-[640px] overflow-y-auto rounded-card border border-line bg-surface p-5 shadow-card">
                 <h2 id="shelf-conflict-title" className="font-serif text-[1.45rem]">
                   保存书单时发现远端已更新

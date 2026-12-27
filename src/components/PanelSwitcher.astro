@@ -18,7 +18,7 @@ const { current } = Astro.props;
             class:list={[
               'panel-pill inline-flex min-h-10 items-center gap-[0.4rem] rounded-pill border px-[0.8rem] py-[0.3rem] text-[0.79rem] whitespace-nowrap no-underline',
               p.slug === current
-                ? 'border-ink bg-ink text-[#f7eed9]'
+                ? 'border-inverse bg-inverse text-on-inverse'
                 : 'border-line bg-surface text-ink-soft hover:border-gold-line hover:bg-gold-soft hover:text-gold-strong',
             ]}
             href={withBase(`/market/${p.slug}/`)}
@@ -27,7 +27,7 @@ const { current } = Astro.props;
             <span
               class:list={[
                 'font-mono text-[0.64rem]',
-                p.slug === current ? 'text-[#d6bd88]' : 'text-gold',
+                p.slug === current ? 'text-on-inverse-soft' : 'text-gold',
               ]}
               aria-hidden="true">{String(p.order).padStart(2, '0')}</span>
             <span>{p.name}</span>

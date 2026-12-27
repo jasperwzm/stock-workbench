@@ -414,7 +414,7 @@ export default function BackupDesk() {
           <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] gap-[0.9rem] max-tab:grid-cols-1">
             <section
               className={`rounded-card border bg-surface px-5 pt-5 pb-4 shadow-card max-md:px-4 ${
-                latest && !latestOk ? 'border-[#c79f95]' : 'border-line'
+                latest && !latestOk ? 'border-danger-border' : 'border-line'
               }`}
               aria-label="最近一次备份结果"
               data-testid="backup-latest"

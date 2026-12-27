@@ -26,7 +26,7 @@ const headingId = `data-notes-${idSuffix}`;
     </ul>
   )}
   <dl class="data-freshness mt-[1.1rem] grid grid-cols-3 gap-[0.65rem] max-md:grid-cols-1">
-    <div class="rounded-xl border border-line-soft bg-[rgba(255,253,248,0.66)] px-[0.95rem] py-[0.8rem]">
+    <div class="rounded-xl border border-line-soft bg-surface/65 px-[0.95rem] py-[0.8rem]">
       <dt class="text-[0.68rem] tracking-[0.04em] text-muted">数据来源</dt>
       <dd class="mt-1 text-[0.78rem] leading-[1.7] wrap-anywhere">
         {source}
@@ -35,11 +35,11 @@ const headingId = `data-notes-${idSuffix}`;
         )}
       </dd>
     </div>
-    <div class="rounded-xl border border-line-soft bg-[rgba(255,253,248,0.66)] px-[0.95rem] py-[0.8rem]">
+    <div class="rounded-xl border border-line-soft bg-surface/65 px-[0.95rem] py-[0.8rem]">
       <dt class="text-[0.68rem] tracking-[0.04em] text-muted">数据截止 / 更新时间</dt>
       <dd class="mt-1 text-[0.78rem] leading-[1.7] wrap-anywhere">{cutoff === '—' ? '尚未接入' : cutoff}</dd>
     </div>
-    <div class="rounded-xl border border-line-soft bg-[rgba(255,253,248,0.66)] px-[0.95rem] py-[0.8rem]">
+    <div class="rounded-xl border border-line-soft bg-surface/65 px-[0.95rem] py-[0.8rem]">
       <dt class="text-[0.68rem] tracking-[0.04em] text-muted">更新方式</dt>
       <dd class="mt-1 text-[0.78rem] leading-[1.7] wrap-anywhere">一期 · 手工快照</dd>
     </div>

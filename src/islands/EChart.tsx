@@ -54,9 +54,13 @@ export function chartToPngDataUrl(el: HTMLElement | null): string | null {
   if (!el) return null;
   const chart = echarts.getInstanceByDom(el);
   if (!chart) return null;
+  const surface =
+    typeof document !== 'undefined'
+      ? getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#fffdf8'
+      : '#fffdf8';
   return chart.getDataURL({
     type: 'png',
     pixelRatio: 2,
-    backgroundColor: '#fffdf8',
+    backgroundColor: surface,
   });
 }

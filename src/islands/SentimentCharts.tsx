@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import EChart from './EChart';
+import { useTheme } from './useTheme';
+import { chartPalette, type ChartPalette } from '../lib/theme';
 import {
   RANGE_OPTIONS,
   filterRowsByRange,
@@ -14,31 +16,23 @@ interface Props {
   cutoff: string;
 }
 
-const COLORS = {
-  up: '#b23a2b',
-  down: '#23774f',
-  text: '#6f6554',
-  axis: '#b7ab97',
-  split: '#ece4d4',
-};
-
-function baseOption(dates: string[], label: string): EChartsCoreOption {
+function baseOption(dates: string[], label: string, palette: ChartPalette): EChartsCoreOption {
   return {
     animationDuration: 280,
     animationDurationUpdate: 180,
     textStyle: {
       fontFamily:
         '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
-      color: COLORS.text,
+      color: palette.text,
     },
     grid: { left: 54, right: 14, top: 44, bottom: 34 },
     tooltip: {
       trigger: 'axis',
       confine: true,
-      backgroundColor: 'rgba(29,27,23,.94)',
+      backgroundColor: palette.tooltipBg,
       borderWidth: 0,
-      textStyle: { color: '#f8f2e4', fontSize: 12 },
-      axisPointer: { type: 'line', lineStyle: { color: COLORS.axis, type: 'dashed' } },
+      textStyle: { color: palette.tooltipFg, fontSize: 12 },
+      axisPointer: { type: 'line', lineStyle: { color: palette.axis, type: 'dashed' } },
       valueFormatter: (value: unknown) =>
         typeof value === 'number' ? `${value.toLocaleString('zh-CN')} 家` : String(value ?? ''),
     },
@@ -49,24 +43,24 @@ function baseOption(dates: string[], label: string): EChartsCoreOption {
       itemHeight: 4,
       itemGap: 18,
       icon: 'roundRect',
-      textStyle: { color: COLORS.text, fontSize: 12 },
+      textStyle: { color: palette.text, fontSize: 12 },
     },
     xAxis: {
       type: 'category',
       data: dates,
       boundaryGap: false,
-      axisLine: { lineStyle: { color: COLORS.axis } },
+      axisLine: { lineStyle: { color: palette.axis } },
       axisTick: { show: false },
-      axisLabel: { color: COLORS.text, fontSize: 11, hideOverlap: true, margin: 12 },
+      axisLabel: { color: palette.text, fontSize: 11, hideOverlap: true, margin: 12 },
       splitLine: { show: false },
     },
     yAxis: {
       type: 'value',
       min: 0,
-      splitLine: { lineStyle: { color: COLORS.split, type: 'dashed' } },
-      axisLabel: { color: COLORS.text, fontSize: 11 },
+      splitLine: { lineStyle: { color: palette.grid, type: 'dashed' } },
+      axisLabel: { color: palette.text, fontSize: 11 },
       name: '家',
-      nameTextStyle: { color: COLORS.text, fontSize: 11 },
+      nameTextStyle: { color: palette.text, fontSize: 11 },
     },
     aria: { enabled: true, description: label },
   };
@@ -88,6 +82,8 @@ function lineSeries(name: string, data: number[], color: string) {
 
 export default function SentimentCharts({ rows, cutoff }: Props) {
   const [range, setRange] = useState<RangeKey>('1y');
+  const theme = useTheme();
+  const palette = chartPalette(theme);
   const filtered = useMemo(() => filterRowsByRange(rows, range, cutoff), [rows, range, cutoff]);
 
   const dates = filtered.map((r) => r.date);
@@ -96,29 +92,29 @@ export default function SentimentCharts({ rows, cutoff }: Props) {
 
   const upDownOption = useMemo<EChartsCoreOption>(
     () => ({
-      ...baseOption(dates, `涨跌家数历史曲线（${rangeLabel}）`),
+      ...baseOption(dates, `涨跌家数历史曲线（${rangeLabel}）`, palette),
       series: [
-        lineSeries('上涨家数', filtered.map((r) => r.up), COLORS.up),
-        lineSeries('下跌家数', filtered.map((r) => r.down), COLORS.down),
+        lineSeries('上涨家数', filtered.map((r) => r.up), palette.up),
+        lineSeries('下跌家数', filtered.map((r) => r.down), palette.down),
       ],
     }),
-    [dates, filtered, rangeLabel],
+    [dates, filtered, rangeLabel, palette],
   );
 
   const limitOption = useMemo<EChartsCoreOption>(
     () => ({
-      ...baseOption(dates, `涨停跌停家数历史曲线（${rangeLabel}）`),
+      ...baseOption(dates, `涨停跌停家数历史曲线（${rangeLabel}）`, palette),
       series: [
-        lineSeries('涨停家数', filtered.map((r) => r.limitUp), COLORS.up),
-        lineSeries('跌停家数', filtered.map((r) => r.limitDown), COLORS.down),
+        lineSeries('涨停家数', filtered.map((r) => r.limitUp), palette.up),
+        lineSeries('跌停家数', filtered.map((r) => r.limitDown), palette.down),
       ],
     }),
-    [dates, filtered, rangeLabel],
+    [dates, filtered, rangeLabel, palette],
   );
 
   return (
     <div className="mt-6 flex flex-col gap-[0.8rem]">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-[0.6rem] rounded-[14px] border border-line-soft bg-[rgba(255,253,248,0.62)] px-[0.85rem] py-[0.7rem]">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-[0.6rem] rounded-[14px] border border-line-soft bg-surface/60 px-[0.85rem] py-[0.7rem]">
         <div>
           <p className="text-[0.84rem] font-semibold">时间范围 · 两张图共用</p>
           <p className="sentiment-range__hint text-[0.72rem] text-muted">截至 {cutoff} · {windowHint} · {filtered.length} 个交易日</p>
@@ -129,7 +125,7 @@ export default function SentimentCharts({ rows, cutoff }: Props) {
               key={o.key}
               type="button"
               className={`min-h-9 cursor-pointer rounded-pill border-0 px-[0.85rem] py-[0.3rem] text-[0.8rem] ${
-                range === o.key ? 'bg-ink text-[#f7eed9]' : 'bg-transparent text-ink-soft'
+                range === o.key ? 'bg-inverse text-on-inverse' : 'bg-transparent text-ink-soft'
               }`}
               aria-pressed={range === o.key}
               onClick={() => setRange(o.key)}
@@ -140,7 +136,7 @@ export default function SentimentCharts({ rows, cutoff }: Props) {
         </div>
       </div>
 
-      <section className="rounded-[16px] border border-line-soft bg-[rgba(255,253,248,0.62)] px-4 pt-[0.95rem] pb-[0.4rem]" aria-labelledby="chart-updown-title">
+      <section className="rounded-[16px] border border-line-soft bg-surface/60 px-4 pt-[0.95rem] pb-[0.4rem]" aria-labelledby="chart-updown-title">
         <header className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.25rem]">
           <h3 id="chart-updown-title" className="text-[1.05rem]">涨跌家数 · 每日历史曲线</h3>
           <p className="text-[0.73rem] text-muted">上涨家数 vs 下跌家数</p>
@@ -152,7 +148,7 @@ export default function SentimentCharts({ rows, cutoff }: Props) {
         />
       </section>
 
-      <section className="rounded-[16px] border border-line-soft bg-[rgba(255,253,248,0.62)] px-4 pt-[0.95rem] pb-[0.4rem]" aria-labelledby="chart-limit-title">
+      <section className="rounded-[16px] border border-line-soft bg-surface/60 px-4 pt-[0.95rem] pb-[0.4rem]" aria-labelledby="chart-limit-title">
         <header className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.25rem]">
           <h3 id="chart-limit-title" className="text-[1.05rem]">涨跌停家数 · 每日历史曲线</h3>
           <p className="text-[0.73rem] text-muted">涨停家数 vs 跌停家数</p>

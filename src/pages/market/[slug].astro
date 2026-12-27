@@ -42,7 +42,7 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
       <ol class="mt-[1.3rem] grid list-none grid-cols-[repeat(auto-fit,minmax(230px,1fr))] gap-[0.7rem] p-0 max-md:grid-cols-1">
         {
           panel.readings.map((reading, i) => (
-            <li class="rounded-[14px] border border-line-soft bg-[rgba(255,253,248,0.62)] px-[1.1rem] py-[1.05rem]">
+            <li class="rounded-[14px] border border-line-soft bg-surface/60 px-[1.1rem] py-[1.05rem]">
               <span class="font-mono text-[0.68rem] text-gold" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
               <h3 class="mt-[0.35rem] mb-[0.3rem] text-[1.08rem]">{reading.title}</h3>
               <p class="text-[0.84rem] leading-[1.85] text-ink-soft">{reading.text}</p>
@@ -74,7 +74,7 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
                 role="img"
                 aria-label={`恐贪指数 ${fearGreed.value}，状态：${fearGreed.status}，数据日期 ${fearGreed.date}`}
               >
-                <div class="relative h-[18px] rounded-pill bg-[linear-gradient(90deg,#3b352c_0%,#8a6a2f_55%,#c8aa6c_100%)]"><span class="absolute top-1/2 block h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-ink bg-surface shadow-[0_2px_8px_rgba(35,25,10,0.3)]" style={`left:${value}%`}></span></div>
+                <div class="relative h-[18px] rounded-pill bg-[linear-gradient(90deg,var(--gauge-from)_0%,var(--gauge-mid)_55%,var(--gauge-to)_100%)]"><span class="absolute top-1/2 block h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-ink bg-surface shadow-[var(--gauge-shadow)]" style={`left:${value}%`}></span></div>
                 <div class="mt-2 flex justify-between text-[0.68rem] text-muted" aria-hidden="true">
                   <span>0 · 恐惧</span><span>50</span><span>贪婪 · 100</span>
                 </div>
@@ -96,11 +96,11 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
               <p class="text-[0.85rem] text-muted">{latest.date} · 沪深 A 股全市场</p>
             </div>
             <dl class="snapshot-grid m-0 grid grid-cols-3 gap-[0.65rem] max-md:grid-cols-2">
-              <div class="snapshot-card rounded-[14px] border border-[#e6c8bf] bg-up-bg px-4 py-[0.9rem]">
+              <div class="snapshot-card rounded-[14px] border border-up-line bg-up-bg px-4 py-[0.9rem]">
                 <dt class="text-[0.74rem] text-muted">上涨家数</dt>
                 <dd class="mt-[0.2rem] font-serif text-[1.95rem] leading-[1.35] text-up tabular-nums max-md:text-[1.7rem]">{fmtCount(latest.up)}</dd>
               </div>
-              <div class="snapshot-card rounded-[14px] border border-[#c6dacd] bg-down-bg px-4 py-[0.9rem]">
+              <div class="snapshot-card rounded-[14px] border border-down-line bg-down-bg px-4 py-[0.9rem]">
                 <dt class="text-[0.74rem] text-muted">下跌家数</dt>
                 <dd class="mt-[0.2rem] font-serif text-[1.95rem] leading-[1.35] text-down tabular-nums max-md:text-[1.7rem]">{fmtCount(latest.down)}</dd>
               </div>
@@ -108,11 +108,11 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
                 <dt class="text-[0.74rem] text-muted">平盘家数</dt>
                 <dd class="mt-[0.2rem] font-serif text-[1.95rem] leading-[1.35] tabular-nums max-md:text-[1.7rem]">{fmtCount(latest.flat)}</dd>
               </div>
-              <div class="snapshot-card rounded-[14px] border border-[#e6c8bf] bg-up-bg px-4 py-[0.9rem]">
+              <div class="snapshot-card rounded-[14px] border border-up-line bg-up-bg px-4 py-[0.9rem]">
                 <dt class="text-[0.74rem] text-muted">涨停家数</dt>
                 <dd class="mt-[0.2rem] font-serif text-[1.95rem] leading-[1.35] text-up tabular-nums max-md:text-[1.7rem]">{fmtCount(latest.limitUp)}</dd>
               </div>
-              <div class="snapshot-card rounded-[14px] border border-[#c6dacd] bg-down-bg px-4 py-[0.9rem]">
+              <div class="snapshot-card rounded-[14px] border border-down-line bg-down-bg px-4 py-[0.9rem]">
                 <dt class="text-[0.74rem] text-muted">跌停家数</dt>
                 <dd class="mt-[0.2rem] font-serif text-[1.95rem] leading-[1.35] text-down tabular-nums max-md:text-[1.7rem]">{fmtCount(latest.limitDown)}</dd>
               </div>

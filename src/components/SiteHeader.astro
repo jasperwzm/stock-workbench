@@ -16,17 +16,17 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
 ---
 
 <header
-  class="sticky top-0 z-[70] border-b border-line-soft bg-[rgba(242,241,235,0.9)] backdrop-blur-[14px]"
+  class="sticky top-0 z-[70] border-b border-line-soft bg-paper/90 backdrop-blur-[14px]"
   data-site-header
 >
-  <div class="wrap flex min-h-[72px] items-center gap-[1.2rem] max-md:min-h-[62px]">
+  <div class="wrap flex min-h-[72px] items-center gap-[1.2rem] max-md:min-h-[62px] max-md:gap-[0.5rem]">
     <a
       class="inline-flex flex-[0_0_auto] items-center gap-[0.65rem] text-ink no-underline hover:text-ink"
       href={withBase('/')}
       aria-label={`${SITE.name} 首页`}
     >
       <span
-        class="grid h-[38px] w-[38px] place-items-center rounded-chip bg-ink font-serif text-[1.45rem] leading-none text-[#ecd392] [box-shadow:inset_0_0_0_1px_rgba(203,179,130,0.45)] max-md:h-[34px] max-md:w-[34px] max-md:rounded-[10px] max-md:text-[1.25rem]"
+        class="grid h-[38px] w-[38px] place-items-center rounded-chip bg-brand font-serif text-[1.45rem] leading-none text-on-brand [box-shadow:inset_0_0_0_1px_var(--brand-ring)] max-md:h-[34px] max-md:w-[34px] max-md:rounded-[10px] max-md:text-[1.25rem]"
         aria-hidden="true">J</span
       >
       <span class="flex flex-col leading-[1.25]">
@@ -68,7 +68,7 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
               {item.children && (
                 <div
                   class:list={[
-                    'nav-dropdown pointer-events-none invisible absolute top-[calc(100%+8px)] z-[80] min-w-[220px] translate-y-[5px] rounded-[16px] border border-line bg-surface p-[0.85rem] opacity-0 shadow-[0_28px_55px_-28px_rgba(35,26,13,0.45)] transition-[opacity,transform,visibility] duration-[0.14s] ease-[ease] group-hover:pointer-events-auto group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-data-[open=true]:pointer-events-auto group-data-[open=true]:visible group-data-[open=true]:translate-y-0 group-data-[open=true]:opacity-100',
+                    'nav-dropdown pointer-events-none invisible absolute top-[calc(100%+8px)] z-[80] min-w-[220px] translate-y-[5px] rounded-[16px] border border-line bg-surface p-[0.85rem] opacity-0 shadow-[var(--header-shadow)] transition-[opacity,transform,visibility] duration-[0.14s] ease-[ease] group-hover:pointer-events-auto group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-data-[open=true]:pointer-events-auto group-data-[open=true]:visible group-data-[open=true]:translate-y-0 group-data-[open=true]:opacity-100',
                     i === NAV_ITEMS.length - 1 ? 'right-0' : 'left-1/2 -translate-x-1/2',
                   ]}
                   id={`nav-dropdown-${item.key}`}
@@ -107,7 +107,7 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
     </nav>
 
     <button
-      class="ml-auto hidden min-h-11 cursor-pointer items-center gap-[0.45rem] rounded-pill border border-line bg-surface px-[0.8rem] py-[0.35rem] text-[0.8rem] text-ink-soft max-md:inline-flex"
+      class="ml-auto hidden h-11 w-11 flex-[0_0_auto] cursor-pointer place-items-center rounded-pill border border-line bg-surface text-ink-soft hover:border-gold-line hover:bg-gold-soft hover:text-gold-strong max-md:grid"
       type="button"
       aria-label="打开菜单"
       aria-controls="mobile-nav"
@@ -118,20 +118,54 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
         ><span class="block h-[1.5px] rounded-[2px] bg-ink-soft"></span><span class="block h-[1.5px] rounded-[2px] bg-ink-soft"></span
         ><span class="block h-[1.5px] rounded-[2px] bg-ink-soft"></span></span
       >
-      <span>菜单</span>
+    </button>
+
+    <button
+      class="grid h-11 w-11 flex-[0_0_auto] cursor-pointer place-items-center rounded-pill border border-line bg-surface text-ink-soft hover:border-gold-line hover:bg-gold-soft hover:text-gold-strong"
+      type="button"
+      role="switch"
+      aria-checked="false"
+      aria-label="夜间模式"
+      title="切换到夜间模式"
+      data-theme-toggle
+    >
+      <svg
+        class="theme-toggle__sun inline-flex h-[18px] w-[18px]"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"></path>
+      </svg>
+      <svg
+        class="theme-toggle__moon h-[18px] w-[18px]"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M20.4 14.2A8.5 8.5 0 0 1 9.8 3.6a8.5 8.5 0 1 0 10.6 10.6Z"></path>
+      </svg>
     </button>
   </div>
 </header>
 
 <div class="fixed inset-0 z-[120]" id="mobile-nav" data-mobile-nav hidden>
   <button
-    class="absolute inset-0 h-full w-full cursor-pointer rounded-none border-0 bg-[rgba(27,22,13,0.46)] p-0 backdrop-blur-[2px]"
+    class="absolute inset-0 h-full w-full cursor-pointer rounded-none border-0 bg-overlay p-0 backdrop-blur-[2px]"
     type="button"
     tabindex="-1"
     aria-label="关闭菜单"
     data-drawer-close></button>
   <div
-    class="absolute top-0 right-0 bottom-0 flex w-[min(82vw,320px)] animate-drawer-in flex-col overflow-y-auto bg-surface px-[1.1rem] pt-4 pb-[1.4rem] [box-shadow:-22px_0_48px_-28px_rgba(22,15,5,0.55)]"
+    class="absolute top-0 right-0 bottom-0 flex w-[min(82vw,320px)] animate-drawer-in flex-col overflow-y-auto bg-surface px-[1.1rem] pt-4 pb-[1.4rem] [box-shadow:var(--drawer-shadow)]"
     role="dialog"
     aria-modal="true"
     aria-labelledby="mobile-nav-title"
@@ -212,6 +246,59 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
 </div>
 
 <script>
+  import {
+    THEME_DARK_COLOR,
+    THEME_KEY,
+    THEME_LIGHT_COLOR,
+    normalizeTheme,
+    resolveTheme,
+    type Theme,
+  } from '../lib/theme';
+
+  const root = document.documentElement;
+  const themeToggle = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+  const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+
+  const readStoredTheme = (): Theme | null => {
+    try {
+      return normalizeTheme(window.localStorage.getItem(THEME_KEY));
+    } catch {
+      return null;
+    }
+  };
+
+  const applyTheme = (theme: Theme, persist: boolean) => {
+    root.dataset.theme = theme;
+    if (themeMeta) themeMeta.content = theme === 'dark' ? THEME_DARK_COLOR : THEME_LIGHT_COLOR;
+    if (themeToggle) {
+      themeToggle.setAttribute('aria-checked', theme === 'dark' ? 'true' : 'false');
+      themeToggle.title = theme === 'dark' ? '切换到白天模式' : '切换到夜间模式';
+    }
+    if (persist) {
+      try {
+        window.localStorage.setItem(THEME_KEY, theme);
+      } catch {
+        // 无法写入 localStorage 时只保留本次会话的切换。
+      }
+    }
+  };
+
+  applyTheme(resolveTheme(readStoredTheme(), systemDark.matches), false);
+
+  themeToggle?.addEventListener('click', () => {
+    applyTheme(root.dataset.theme === 'dark' ? 'light' : 'dark', true);
+  });
+
+  systemDark.addEventListener('change', (event) => {
+    if (!readStoredTheme()) applyTheme(event.matches ? 'dark' : 'light', false);
+  });
+
+  window.addEventListener('storage', (event) => {
+    if (event.key !== THEME_KEY) return;
+    applyTheme(resolveTheme(event.newValue, systemDark.matches), false);
+  });
+
   const header = document.querySelector<HTMLElement>('[data-site-header]');
 
   if (header) {

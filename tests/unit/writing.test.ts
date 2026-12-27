@@ -147,5 +147,15 @@ describe('预览隔离文档', () => {
     expect(html).toContain('<script>parent.hacked=1</script>');
     expect(html).toContain("script-src 'none'");
     expect(html).toContain('<article class="prose">');
+    expect(html).toContain('<html lang="zh-CN" data-theme="light">');
+  });
+
+  it('黑夜模式预览自带对应色板，仍禁止脚本', () => {
+    const html = buildPreviewDocument('# 标题', 'dark');
+    expect(html).toContain('<html lang="zh-CN" data-theme="dark">');
+    expect(html).toContain('html[data-theme="dark"]');
+    expect(html).toContain('--page:#1d1a14');
+    expect(html).toContain("script-src 'none'");
+    expect(html).not.toContain('background:#fffdf8');
   });
 });

@@ -48,6 +48,20 @@
   --color-down: var(--down);
   --color-up-bg: var(--up-bg);
   --color-down-bg: var(--down-bg);
+  --color-up-line: var(--up-line);
+  --color-down-line: var(--down-line);
+  --color-inverse: var(--inverse-bg);
+  --color-on-inverse: var(--inverse-fg);
+  --color-on-inverse-soft: var(--inverse-muted);
+  --color-brand: var(--brand-bg);
+  --color-on-brand: var(--brand-fg);
+  --color-danger: var(--danger);
+  --color-danger-strong: var(--danger-strong);
+  --color-danger-line: var(--danger-line);
+  --color-danger-border: var(--danger-border);
+  --color-surface-gold-hover: var(--surface-gold-hover);
+  --color-notice: var(--notice-bg);
+  --color-overlay: var(--overlay);
 
   /* ---------- 圆角 / 阴影（避开 Tailwind 内置的 --radius-sm / --shadow） ---------- */
   --radius-card: var(--radius);

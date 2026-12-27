@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import type { EChartsCoreOption, EChartsType } from 'echarts/core';
 import EChart from './EChart';
+import { useTheme } from './useTheme';
+import { chartPalette, seriesColor, type ChartPalette } from '../lib/theme';
 import {
   INDEX_META,
   INDEX_ORDER,
@@ -150,7 +152,11 @@ function downloadDataUrl(dataUrl: string, filename: string): void {
   a.remove();
 }
 
-function buildChartOption(result: YearlyResult, cutoff: string): EChartsCoreOption {
+function buildChartOption(
+  result: YearlyResult,
+  cutoff: string,
+  palette: ChartPalette,
+): EChartsCoreOption {
   const partialYear = Number(cutoff.slice(0, 4));
   const isPartial = cutoff < `${partialYear}-12-31`;
   const labels = result.years.map((y) =>
@@ -163,9 +169,9 @@ function buildChartOption(result: YearlyResult, cutoff: string): EChartsCoreOpti
     textStyle: {
       fontFamily:
         '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
-      color: '#6f6554',
+      color: palette.text,
     },
-    color: result.series.map((s) => s.color),
+    color: result.series.map((s) => seriesColor(palette, s)),
     legend: {
       show: result.series.length > 1,
       top: 0,
@@ -174,7 +180,7 @@ function buildChartOption(result: YearlyResult, cutoff: string): EChartsCoreOpti
       itemHeight: 4,
       itemGap: 18,
       icon: 'roundRect',
-      textStyle: { color: '#6f6554', fontSize: 12 },
+      textStyle: { color: palette.text, fontSize: 12 },
     },
     grid: {
       left: 46,
@@ -185,12 +191,12 @@ function buildChartOption(result: YearlyResult, cutoff: string): EChartsCoreOpti
     tooltip: {
       trigger: 'axis',
       confine: true,
-      backgroundColor: 'rgba(29,27,23,.94)',
+      backgroundColor: palette.tooltipBg,
       borderWidth: 0,
       padding: 0,
-      textStyle: { color: '#f8f2e4', fontSize: 12 },
+      textStyle: { color: palette.tooltipFg, fontSize: 12 },
       extraCssText: 'border-radius:12px;padding:11px 13px;',
-      axisPointer: { type: 'line', lineStyle: { color: '#b7ab97', type: 'dashed' } },
+      axisPointer: { type: 'line', lineStyle: { color: palette.axis, type: 'dashed' } },
       formatter: (params: unknown) => {
         const list = (Array.isArray(params) ? params : [params]) as Array<{
           axisValue?: string;
@@ -214,9 +220,9 @@ function buildChartOption(result: YearlyResult, cutoff: string): EChartsCoreOpti
       type: 'category',
       data: labels,
       boundaryGap: false,
-      axisLine: { lineStyle: { color: '#b7ab97' } },
+      axisLine: { lineStyle: { color: palette.axis } },
       axisTick: { show: false },
-      axisLabel: { color: '#6f6554', fontSize: 11, hideOverlap: true, margin: 12 },
+      axisLabel: { color: palette.text, fontSize: 11, hideOverlap: true, margin: 12 },
       splitLine: { show: false },
     },
     yAxis: {
@@ -225,24 +231,27 @@ function buildChartOption(result: YearlyResult, cutoff: string): EChartsCoreOpti
       minInterval: 1,
       name: '天',
       nameGap: 15,
-      nameTextStyle: { color: '#8d8170', fontSize: 11 },
-      axisLabel: { color: '#6f6554', fontSize: 11 },
-      splitLine: { lineStyle: { color: '#ece4d4', type: 'dashed' } },
+      nameTextStyle: { color: palette.text, fontSize: 11 },
+      axisLabel: { color: palette.text, fontSize: 11 },
+      splitLine: { lineStyle: { color: palette.grid, type: 'dashed' } },
     },
-    series: result.series.map((s) => ({
-      name: s.name,
-      type: 'line',
-      data: s.data,
-      connectNulls: false,
-      showSymbol: true,
-      symbol: 'circle',
-      symbolSize: 5,
-      lineStyle: { color: s.color, width: 2.4, cap: 'round', join: 'round' },
-      itemStyle: { color: s.color, borderColor: '#fffdf8', borderWidth: 1.4 },
-      emphasis: { focus: 'series' },
-      areaStyle:
-        result.series.length === 1 ? { color: hexToRgba(s.color, 0.09) } : undefined,
-    })),
+    series: result.series.map((s) => {
+      const color = seriesColor(palette, s);
+      return {
+        name: s.name,
+        type: 'line',
+        data: s.data,
+        connectNulls: false,
+        showSymbol: true,
+        symbol: 'circle',
+        symbolSize: 5,
+        lineStyle: { color, width: 2.4, cap: 'round', join: 'round' },
+        itemStyle: { color, borderColor: palette.surface, borderWidth: 1.4 },
+        emphasis: { focus: 'series' },
+        areaStyle:
+          result.series.length === 1 ? { color: hexToRgba(color, 0.09) } : undefined,
+      };
+    }),
     aria: { enabled: true, description: describeResultForAria(result) },
   };
 }
@@ -288,14 +297,17 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
   const syncTimerRef = useRef<number | null>(null);
   const syncRunRef = useRef<(forcePull?: boolean) => void>(() => {});
 
+  const theme = useTheme();
+  const palette = chartPalette(theme);
   const view = state ? getActiveView(state) : null;
   const result = useMemo<YearlyResult | null>(
     () => (view ? evaluateView(view, datasets) : null),
     [view, datasets],
   );
   const chartOption = useMemo(
-    () => (result && result.series.length ? buildChartOption(result, cutoff) : null),
-    [result, cutoff],
+    () =>
+      result && result.series.length ? buildChartOption(result, cutoff, palette) : null,
+    [result, cutoff, palette],
   );
 
   const updateMeta = (next: SyncMeta) => {
@@ -753,7 +765,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
     const dataUrl = chartRef.current.getDataURL({
       type: 'png',
       pixelRatio: 2,
-      backgroundColor: '#fffdf8',
+      backgroundColor: palette.surface,
     });
     downloadDataUrl(dataUrl, `${safeFilename(view.title)}-年度图-${cutoff}.png`);
     setNotice({ kind: 'ok', text: '已导出当前图表 PNG。' });
@@ -829,7 +841,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                 type="button"
                 className={`view-tab max-w-[260px] flex-[0_0_auto] cursor-pointer overflow-hidden text-ellipsis whitespace-nowrap rounded-pill border px-[0.85rem] py-[0.3rem] text-[0.8rem] ${
                   v.id === view.id
-                    ? 'border-ink bg-ink font-semibold text-[#f7eed9]'
+                    ? 'border-inverse bg-inverse font-semibold text-on-inverse'
                     : 'border-line bg-surface text-ink-soft hover:border-gold-line hover:bg-gold-soft hover:text-gold-strong'
                 }`}
                 aria-pressed={v.id === view.id}
@@ -857,14 +869,14 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
       </div>
 
       <div
-        className="screener-sync mt-[0.7rem] flex flex-wrap items-center gap-x-[0.6rem] gap-y-[0.4rem] rounded-[12px] border border-line-soft bg-[rgba(255,253,248,0.55)] px-[0.85rem] py-[0.55rem] text-[0.76rem] text-ink-soft"
+        className="screener-sync mt-[0.7rem] flex flex-wrap items-center gap-x-[0.6rem] gap-y-[0.4rem] rounded-[12px] border border-line-soft bg-surface/55 px-[0.85rem] py-[0.55rem] text-[0.76rem] text-ink-soft"
         role="status"
         aria-live="polite"
         data-sync-status={syncStatus}
       >
         <span className="font-semibold text-ink-soft">云端同步：{syncStatusText}</span>
         {syncStatus === 'error' && syncError && (
-          <span className="text-[#7e2f25]">{syncError}</span>
+          <span className="text-danger-strong">{syncError}</span>
         )}
         {auth.authenticated && syncStatus === 'synced' && lastSyncedAt && (
           <span className="text-muted">上次 {formatTime(lastSyncedAt)}</span>
@@ -963,7 +975,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
             </p>
           )}
           {loginError && (
-            <p className="m-0 basis-full text-[0.76rem] leading-[1.7] text-[#7e2f25]" role="alert">
+            <p className="m-0 basis-full text-[0.76rem] leading-[1.7] text-danger-strong" role="alert">
               {loginError}
             </p>
           )}
@@ -971,7 +983,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
       )}
 
       {syncNotice && (
-        <p className="screener-sync-notice mt-[0.6rem] rounded-[10px] border border-gold-line bg-[#f6f1df] px-[0.85rem] py-2 text-[0.78rem] leading-[1.7] text-gold-strong" role="status">
+        <p className="screener-sync-notice mt-[0.6rem] rounded-[10px] border border-gold-line bg-notice px-[0.85rem] py-2 text-[0.78rem] leading-[1.7] text-gold-strong" role="status">
           {syncNotice}
           <button
             type="button"
@@ -985,10 +997,10 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
 
       {pendingList.length > 0 && (
         <section
-          className="screener-conflicts mt-[0.7rem] flex flex-col gap-2 rounded-[14px] border border-[#e3c2b8] bg-up-bg px-[0.95rem] py-[0.75rem]"
+          className="screener-conflicts mt-[0.7rem] flex flex-col gap-2 rounded-[14px] border border-danger-line bg-up-bg px-[0.95rem] py-[0.75rem]"
           aria-label="同步冲突待处理"
         >
-          <h3 className="m-0 text-[0.95rem] text-[#7e2f25]">同步冲突待处理</h3>
+          <h3 className="m-0 text-[0.95rem] text-danger-strong">同步冲突待处理</h3>
           <ul className="m-0 flex list-none flex-col gap-[0.55rem] p-0">
             {pendingList.map((item) => {
               const localTitle = item.local?.title ?? '（本机已删除）';
@@ -1134,12 +1146,12 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
             })}
           </ul>
           {previewUnresolved > 0 && (
-            <p className="m-0 text-[0.76rem] text-[#7e2f25]" role="alert">
+            <p className="m-0 text-[0.76rem] text-danger-strong" role="alert">
               还有 {previewUnresolved} 个冲突需要选择保留哪份。
             </p>
           )}
           {previewError && (
-            <p className="m-0 text-[0.76rem] text-[#7e2f25]" role="alert">
+            <p className="m-0 text-[0.76rem] text-danger-strong" role="alert">
               {previewError}
             </p>
           )}
@@ -1305,9 +1317,9 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
         <p
           className={`screener-notice mt-[0.8rem] rounded-[10px] border px-[0.85rem] py-2 text-[0.8rem] leading-[1.65] ${
             notice.kind === 'ok'
-              ? 'border-gold-line bg-[#f6f1df] text-gold-strong'
+              ? 'border-gold-line bg-notice text-gold-strong'
               : notice.kind === 'error'
-                ? 'border-[#e3c2b8] bg-up-bg text-[#7e2f25]'
+                ? 'border-danger-line bg-up-bg text-danger-strong'
                 : 'border-line-soft bg-surface-soft text-ink-soft'
           }`}
           role={notice.kind === 'error' ? 'alert' : 'status'}
@@ -1316,7 +1328,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
         </p>
       )}
       {!storageOk && (
-        <p className="screener-notice mt-[0.8rem] rounded-[10px] border border-[#e3c2b8] bg-up-bg px-[0.85rem] py-2 text-[0.8rem] leading-[1.65] text-[#7e2f25]" role="alert">
+        <p className="screener-notice mt-[0.8rem] rounded-[10px] border border-danger-line bg-up-bg px-[0.85rem] py-2 text-[0.8rem] leading-[1.65] text-danger-strong" role="alert">
           当前浏览器无法写入本地存储，刷新后改动可能丢失。
         </p>
       )}
@@ -1333,7 +1345,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
               <fieldset
                 key={id}
                 className={`min-w-0 rounded-[16px] border border-line bg-surface px-[0.95rem] pt-[0.8rem] pb-[0.95rem] ${
-                  cfg.enabled ? '' : 'border-dashed bg-[rgba(255,253,248,0.5)]'
+                  cfg.enabled ? '' : 'border-dashed bg-surface/50'
                 }`}
               >
                 <legend className="mb-[0.35rem] flex w-full items-center justify-between p-0">
@@ -1397,7 +1409,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                 type="button"
                 className={`min-h-[38px] cursor-pointer rounded-pill border-0 px-[0.9rem] py-[0.3rem] text-[0.82rem] ${
                   view.mode === 'separate'
-                    ? 'bg-ink font-semibold text-[#f7eed9]'
+                    ? 'bg-inverse font-semibold text-on-inverse'
                     : 'bg-transparent text-ink-soft'
                 }`}
                 aria-pressed={view.mode === 'separate'}
@@ -1409,7 +1421,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                 type="button"
                 className={`min-h-[38px] cursor-pointer rounded-pill border-0 px-[0.9rem] py-[0.3rem] text-[0.82rem] ${
                   view.mode === 'mixed'
-                    ? 'bg-ink font-semibold text-[#f7eed9]'
+                    ? 'bg-inverse font-semibold text-on-inverse'
                     : 'bg-transparent text-ink-soft'
                 }`}
                 aria-pressed={view.mode === 'mixed'}
@@ -1539,7 +1551,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                           </select>
                           <button
                             type="button"
-                            className="h-[38px] w-[38px] flex-[0_0_38px] cursor-pointer rounded-full border border-line-soft bg-transparent text-[1.1rem] leading-none text-muted hover:border-[#d5b5ab] hover:bg-up-bg hover:text-[#8c392d]"
+                            className="h-[38px] w-[38px] flex-[0_0_38px] cursor-pointer rounded-full border border-line-soft bg-transparent text-[1.1rem] leading-none text-muted hover:border-danger-border hover:bg-up-bg hover:text-danger"
                             aria-label={`删除 ${INDEX_META[id].name} 第 ${ci + 1} 条条件`}
                             onClick={() => apply((s) => removeIndexCondition(s, view.id, id, c.id))}
                           >
@@ -1630,7 +1642,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                     </select>
                     <button
                       type="button"
-                      className="h-[38px] w-[38px] flex-[0_0_38px] cursor-pointer rounded-full border border-line-soft bg-transparent text-[1.1rem] leading-none text-muted hover:border-[#d5b5ab] hover:bg-up-bg hover:text-[#8c392d]"
+                      className="h-[38px] w-[38px] flex-[0_0_38px] cursor-pointer rounded-full border border-line-soft bg-transparent text-[1.1rem] leading-none text-muted hover:border-danger-border hover:bg-up-bg hover:text-danger"
                       aria-label={`删除混合条件第 ${ci + 1} 条`}
                       onClick={() => apply((s) => removeMixedCondition(s, view.id, c.id))}
                     >
@@ -1696,7 +1708,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
           </>
         ) : (
           <div
-            className="m-0 rounded-[14px] border border-dashed border-line bg-[rgba(255,253,248,0.5)] px-4 py-6 text-center text-[0.82rem] leading-[1.8] text-muted"
+            className="m-0 rounded-[14px] border border-dashed border-line bg-surface/50 px-4 py-6 text-center text-[0.82rem] leading-[1.8] text-muted"
             role="status"
           >
             <p className="mb-1 font-serif text-[1.15rem] text-ink-soft">还没有可统计的结果</p>
@@ -1740,7 +1752,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                   ))}
                 </tr>
               </thead>
-              <tbody className="[&>tr:nth-child(even)>td]:bg-[rgba(248,244,234,0.55)] [&>tr:last-child>th]:border-b-0 [&>tr:last-child>td]:border-b-0">
+              <tbody className="[&>tr:nth-child(even)>td]:bg-surface-soft/55 [&>tr:last-child>th]:border-b-0 [&>tr:last-child>td]:border-b-0">
                 {result.years.map((year, yi) => (
                   <tr key={year}>
                     <th
@@ -1799,7 +1811,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
             </table>
           </div>
         ) : (
-          <p className="m-0 rounded-[14px] border border-dashed border-line bg-[rgba(255,253,248,0.5)] px-4 py-6 text-center text-[0.82rem] leading-[1.8] text-muted">当前没有可统计的年度数据。</p>
+          <p className="m-0 rounded-[14px] border border-dashed border-line bg-surface/50 px-4 py-6 text-center text-[0.82rem] leading-[1.8] text-muted">当前没有可统计的年度数据。</p>
         )}
         {showPartialStar && result.years.includes(partialYear) && (
           <p className="mt-[0.6rem] text-[0.74rem] text-muted">* {partialYear} 年未满年（数据截至 {cutoff}）。</p>

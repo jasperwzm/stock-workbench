@@ -33,6 +33,7 @@ import {
   type WritingForm,
 } from '../lib/writing';
 import { buildPreviewDocument } from '../lib/writing-preview';
+import { useTheme } from './useTheme';
 
 const LIST_PATHS: Record<FileKind, string> = {
   review: '/review/',
@@ -175,6 +176,7 @@ function kindFromQuery(value: string | null): FileKind | null {
 }
 
 export default function WritingDesk() {
+  const theme = useTheme();
   const [auth, setAuthState] = useState<AuthState>({
     loading: true,
     authenticated: false,
@@ -248,7 +250,7 @@ export default function WritingDesk() {
   const saveNowRef = useRef<(reason: string, options?: { shaOverride?: string; keepalive?: boolean }) => Promise<void>>(
     async () => {},
   );
-  const previewDoc = core ? buildPreviewDocument(core.form.body) : '';
+  const previewDoc = core ? buildPreviewDocument(core.form.body, theme) : '';
   const dirty = core ? signatureOfForm(core.form) !== core.savedSig : false;
   const existsPathForDate =
     core && core.mode === 'new' && core.kind === 'review' && catalog
@@ -1767,7 +1769,7 @@ export default function WritingDesk() {
           </div>
 
           {confirmDelete && (
-            <div className="fixed inset-0 z-[150] grid place-items-center bg-[rgba(27,22,13,0.46)] p-4" role="dialog" aria-modal="true" aria-labelledby="delete-title">
+            <div className="fixed inset-0 z-[150] grid place-items-center bg-overlay p-4" role="dialog" aria-modal="true" aria-labelledby="delete-title">
               <div className="w-full max-w-[520px] rounded-card border border-line bg-surface p-5 shadow-card">
                 <h2 id="delete-title" className="font-serif text-[1.4rem]">
                   确认删除这篇？
@@ -1799,7 +1801,7 @@ export default function WritingDesk() {
           )}
 
           {conflict && conflictOpen && (
-            <div className="fixed inset-0 z-[160] grid place-items-center bg-[rgba(27,22,13,0.46)] p-4" role="dialog" aria-modal="true" aria-labelledby="conflict-title">
+            <div className="fixed inset-0 z-[160] grid place-items-center bg-overlay p-4" role="dialog" aria-modal="true" aria-labelledby="conflict-title">
               <div className="max-h-[90vh] w-full max-w-[640px] overflow-y-auto rounded-card border border-line bg-surface p-5 shadow-card">
                 <h2 id="conflict-title" className="font-serif text-[1.45rem]">
                   {conflict.reason === 'exists'
