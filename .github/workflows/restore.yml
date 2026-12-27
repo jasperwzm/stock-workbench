@@ -1,0 +1,161 @@
+name: Restore Data from Backup
+
+# 2D-2：仅手动触发。先从 R2 备份预演（preview）确认备份时间、文件数、校验摘要、版本与范围，
+# 再用 mode=restore + confirm=RESTORE 二次确认执行。
+# - content 与 D1 范围分别选择，按快照整体覆盖，不做合并；
+# - 执行前先导出当前 D1，并把当前 content + data + D1 上传为 pre-restore 安全备份；失败立即中止；
+# - D1 恢复 SQL 整体交给 D1 import 原子导入，恢复后校验 generation 递增（max(当前, 备份)+1）+ 清空登录会话；
+# - 任一步失败会尝试把 D1 回滚到恢复前状态；不会在半途留下半套预期数据；
+# - content 恢复成功且确有变化时，本工作流显式触发 Deploy to GitHub Pages（默认 GITHUB_TOKEN 推送不触发 on: push）。
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: '模式：preview = 只预演校验（不修改数据）；restore = 正式执行恢复'
+        required: true
+        default: 'preview'
+        type: choice
+        options:
+          - preview
+          - restore
+      target:
+        description: '备份目标：latest = 最近月全量包；daily = 指定日期日备；monthly = 指定月份全量包；pre-restore = 最近恢复前安全备份'
+        required: true
+        default: 'latest'
+        type: choice
+        options:
+          - latest
+          - daily
+          - monthly
+          - pre-restore
+      date:
+        description: 'target=daily 时必填：YYYY-MM-DD'
+        required: false
+        default: ''
+        type: string
+      month:
+        description: 'target=monthly 时必填：YYYY-MM'
+        required: false
+        default: ''
+        type: string
+      restore_content:
+        description: '是否恢复 content/：整体覆盖为备份快照并提交推送 main'
+        required: true
+        default: 'no'
+        type: choice
+        options:
+          - 'no'
+          - 'yes'
+      restore_d1:
+        description: '是否恢复 D1：整体覆盖 D1，generation 递增并清空登录会话'
+        required: true
+        default: 'no'
+        type: choice
+        options:
+          - 'no'
+          - 'yes'
+      confirm:
+        description: 'mode=restore 时必填 RESTORE（二次确认）；preview 忽略'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+# 与自动备份共用同一个组，避免恢复与新增备份同时操作 R2；不取消正在进行的任务。
+concurrency:
+  group: data-backup
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      RESTORE_MODE: ${{ inputs.mode }}
+      RESTORE_TARGET: ${{ inputs.target }}
+      RESTORE_DATE: ${{ inputs.date }}
+      RESTORE_MONTH: ${{ inputs.month }}
+      RESTORE_CONTENT: ${{ inputs.restore_content }}
+      RESTORE_D1: ${{ inputs.restore_d1 }}
+      RESTORE_CONFIRM: ${{ inputs.confirm }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install backup script dependencies
+        run: python3 -m pip install -r scripts/requirements.txt
+
+      - name: Install pnpm dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run offline restore tests
+        run: python3 -m unittest discover -s tests/python
+
+      - name: Configure git identity for restore commit
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Preview or restore selected backup
+        id: restore
+        run: |
+          set -euo pipefail
+          args=(--mode "$RESTORE_MODE" --target "$RESTORE_TARGET" --confirm "$RESTORE_CONFIRM")
+          if [ "$RESTORE_TARGET" = "daily" ]; then
+            args+=(--date "$RESTORE_DATE")
+          fi
+          if [ "$RESTORE_TARGET" = "monthly" ]; then
+            args+=(--month "$RESTORE_MONTH")
+          fi
+          if [ "$RESTORE_CONTENT" = "yes" ]; then
+            args+=(--content)
+          fi
+          if [ "$RESTORE_D1" = "yes" ]; then
+            args+=(--d1)
+          fi
+          python3 -m scripts.backup.restore "${args[@]}"
+
+      - name: Trigger Pages deploy
+        if: steps.restore.outputs.content_changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # 默认 GITHUB_TOKEN 推送的提交不会触发 on: push workflow，这里显式触发发布。
+          if ! gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main; then
+            echo "::error::内容已恢复到 main，但触发 Deploy to GitHub Pages 失败；数据恢复已完成，请手动运行 deploy.yml 并确认发布结果。"
+            {
+              echo "## 发布触发失败（数据恢复已完成）"
+              echo ""
+              echo "content 已推送到 main，但 \`gh workflow run deploy.yml\` 失败；请手动运行 Deploy to GitHub Pages 并确认页面更新。"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "已触发 Deploy to GitHub Pages；请确认部署工作流成功完成后再视为页面更新完成。"

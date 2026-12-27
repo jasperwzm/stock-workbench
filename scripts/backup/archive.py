@@ -176,7 +176,7 @@ def build_monthly_archive(
                     "app": app,
                     "d1SchemaVersion": app.get("d1SchemaVersion"),
                     "d1Migrations": app.get("d1Migrations", []),
-                    "fileCount": len(content_entries) + len(data_entries) + 2,
+                    "fileCount": len(content_entries) + len(data_entries) + 1,
                     "files": [
                         _file_entry(path, data)
                         for path, data in list(content_entries) + list(data_entries) + [("d1.sql", d1_bytes)]

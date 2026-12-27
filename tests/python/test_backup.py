@@ -191,7 +191,8 @@ class BackupArchiveTests(unittest.TestCase):
         self.assertEqual(version["app"]["commit"], "abc123def")
         meta = json.loads(entries["backup-meta.json"].decode("utf-8"))
         self.assertEqual(meta["kind"], "monthly-full")
-        self.assertGreaterEqual(meta["fileCount"], 8)
+        self.assertEqual(meta["fileCount"], len(meta["files"]))
+        self.assertEqual(meta["files"][-1]["path"], "d1.sql")
         self.assertEqual(meta["d1SchemaVersion"], 3)
         # 归档只来自显式白名单目录； Secrets / .env 等不在其中。
         joined = "\n".join(entries)
