@@ -92,6 +92,24 @@ export function createDefaultState(): ScreenerState {
   };
 }
 
+/**
+ * 「恢复默认预置」的默认行为：只补齐本机缺少的预置，不删除自建视图、不覆盖改过的同名预置。
+ * 每次补齐到末尾；再次调用是幂等的。被删掉的预置若云端有墓碑，由同步层带墓碑版本显式恢复。
+ */
+export function addMissingPresets(state: ScreenerState): ScreenerState {
+  const existing = new Set(state.views.map((view) => view.id));
+  const missing = createDefaultViews().filter((view) => !existing.has(view.id));
+  if (missing.length === 0) return state;
+  const views = [...state.views, ...structuredClone(missing)];
+  return {
+    ...state,
+    views,
+    activeViewId: views.some((view) => view.id === state.activeViewId)
+      ? state.activeViewId
+      : views[0].id,
+  };
+}
+
 export default createDefaultState;
 
 export function makeId(prefix: string): string {

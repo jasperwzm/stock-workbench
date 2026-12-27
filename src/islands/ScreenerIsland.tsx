@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import type { EChartsCoreOption, EChartsType } from 'echarts/core';
 import EChart from './EChart';
 import {
@@ -27,12 +27,34 @@ import { buildDatasets } from '../lib/screener/indicators';
 import { evaluateView } from '../lib/screener/annual';
 import {
   STORAGE_KEY,
+  addMissingPresets,
   createDefaultState,
   exportConfig,
   getActiveView,
   parseImportedConfig,
   parseStoredConfig,
 } from '../lib/screener/config';
+import { ApiClientError, apiRequest } from '../lib/api';
+import {
+  SYNC_META_KEY,
+  adoptCloudSnapshot,
+  applySyncResult,
+  buildMergePreview,
+  buildSyncRequest,
+  createGenerationBackupPayload,
+  createSyncMeta,
+  hasPendingConflicts,
+  isPristineDefaultState,
+  parseSyncMeta,
+  planFirstMerge,
+  resolveConflict,
+  serializeSyncMeta,
+  type MergeChoice,
+  type MergePreview,
+  type SyncApplyResult,
+  type SyncMeta,
+  type SyncSnapshot,
+} from '../lib/screener/sync';
 import {
   addIndexCondition,
   addMixedCondition,
@@ -68,6 +90,36 @@ interface Props {
 interface Notice {
   kind: 'ok' | 'error' | 'info';
   text: string;
+}
+
+interface MeResponse {
+  ok: true;
+  authenticated: boolean;
+  configured: boolean;
+  expiresAt?: string;
+}
+
+interface LoginResponse {
+  ok: true;
+  authenticated: true;
+  expiresAt: string;
+}
+
+type SyncStatus = 'local' | 'syncing' | 'synced' | 'error' | 'conflict' | 'preview';
+
+interface AuthState {
+  loading: boolean;
+  authenticated: boolean;
+  configured: boolean;
+}
+
+function formatTime(ts: number | null): string {
+  if (!ts) return '—';
+  try {
+    return new Date(ts).toLocaleTimeString('zh-CN', { hour12: false });
+  } catch {
+    return '—';
+  }
 }
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -199,12 +251,42 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
   const datasets = useMemo(() => buildDatasets(snapshots), [snapshots]);
 
   const [state, setState] = useState<ScreenerState | null>(null);
+  const [metaState, setMetaState] = useState<SyncMeta>(() => createSyncMeta());
   const [notice, setNotice] = useState<Notice | null>(null);
   const [managerOpen, setManagerOpen] = useState(false);
   const [renameDraft, setRenameDraft] = useState('');
   const [storageOk, setStorageOk] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const chartRef = useRef<EChartsType | null>(null);
+
+  const stateRef = useRef<ScreenerState | null>(null);
+  const metaRef = useRef<SyncMeta>(createSyncMeta());
+  const [auth, setAuthState] = useState<AuthState>({
+    loading: true,
+    authenticated: false,
+    configured: true,
+  });
+  const authRef = useRef(auth);
+  const setAuth = (next: AuthState) => {
+    authRef.current = next;
+    setAuthState(next);
+  };
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [preview, setPreview] = useState<SyncSnapshot | null>(null);
+  const [previewChoices, setPreviewChoices] = useState<Record<string, MergeChoice>>({});
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [showLogin, setShowLogin] = useState(false);
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const syncInFlightRef = useRef(false);
+  const syncQueuedRef = useRef(false);
+  const syncTimerRef = useRef<number | null>(null);
+  const syncRunRef = useRef<(forcePull?: boolean) => void>(() => {});
 
   const view = state ? getActiveView(state) : null;
   const result = useMemo<YearlyResult | null>(
@@ -216,14 +298,234 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
     [result, cutoff],
   );
 
-  useEffect(() => {
+  const updateMeta = (next: SyncMeta) => {
+    metaRef.current = next;
+    setMetaState(next);
     try {
-      const parsed = parseStoredConfig(window.localStorage.getItem(STORAGE_KEY));
-      setState(parsed ?? createDefaultState());
+      window.localStorage.setItem(SYNC_META_KEY, serializeSyncMeta(next));
     } catch {
-      setState(createDefaultState());
       setStorageOk(false);
     }
+  };
+
+  const commitSyncResult = (applied: SyncApplyResult) => {
+    stateRef.current = applied.state;
+    setState(applied.state);
+    updateMeta(applied.meta);
+  };
+
+  const setLocalState = (next: ScreenerState) => {
+    stateRef.current = next;
+    setState(next);
+  };
+
+  const scheduleSyncSoon = () => {
+    if (!authRef.current.authenticated) return;
+    if (hasPendingConflicts(metaRef.current)) {
+      setSyncStatus('conflict');
+      return;
+    }
+    if (syncTimerRef.current !== null) window.clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = window.setTimeout(() => {
+      syncTimerRef.current = null;
+      const cur = stateRef.current;
+      const meta = metaRef.current;
+      if (!cur || hasPendingConflicts(meta)) return;
+      if (!meta.hasSynced) {
+        syncRunRef.current();
+        return;
+      }
+      const built = buildSyncRequest(cur, meta);
+      if (built.sent.hadChanges) syncRunRef.current();
+    }, 700);
+  };
+
+  const apply = (updater: (s: ScreenerState) => ScreenerState) => {
+    const current = stateRef.current;
+    if (!current) return;
+    const next = updater(current);
+    if (next === current) return;
+    setLocalState(next);
+    scheduleSyncSoon();
+  };
+
+  async function runSync(forcePull = false) {
+    if (!authRef.current.authenticated) {
+      setSyncStatus('local');
+      return;
+    }
+    if (syncInFlightRef.current) {
+      syncQueuedRef.current = true;
+      return;
+    }
+    const current = stateRef.current;
+    const meta = metaRef.current;
+    if (!current) return;
+    if (hasPendingConflicts(meta)) {
+      setSyncStatus('conflict');
+      return;
+    }
+    if (!forcePull && meta.hasSynced) {
+      const built = buildSyncRequest(current, meta);
+      if (!built.sent.hadChanges) return;
+    }
+
+    syncInFlightRef.current = true;
+    setSyncStatus('syncing');
+    setSyncError(null);
+    try {
+      const curState = stateRef.current!;
+      const curMeta = metaRef.current;
+
+      if (!curMeta.hasSynced) {
+        const cloud = await apiRequest<SyncSnapshot>('/api/views', { method: 'GET' });
+        if (!cloud.initialized) {
+          const bootMeta: SyncMeta = { ...curMeta, generation: cloud.generation };
+          const built = buildSyncRequest(curState, bootMeta);
+          const response = await apiRequest<SyncSnapshot>('/api/views/sync', {
+            method: 'POST',
+            body: built.request,
+          });
+          const applied = applySyncResult({
+            state: curState,
+            meta: bootMeta,
+            sent: built.sent,
+            snapshot: response,
+          });
+          commitSyncResult(applied);
+          setLastSyncedAt(Date.now());
+          setSyncStatus(hasPendingConflicts(applied.meta) ? 'conflict' : 'synced');
+          if (applied.events.length > 0) {
+            setSyncNotice(applied.events.map((event) => event.message).join(' '));
+          }
+          return;
+        }
+        if (isPristineDefaultState(curState)) {
+          const adopted = adoptCloudSnapshot(curState, cloud);
+          commitSyncResult(adopted);
+          setLastSyncedAt(Date.now());
+          setSyncStatus('synced');
+          return;
+        }
+        setPreview(cloud);
+        setPreviewChoices({});
+        setPreviewError(null);
+        setSyncStatus('preview');
+        return;
+      }
+
+      const built = buildSyncRequest(curState, curMeta);
+      const response = await apiRequest<SyncSnapshot>('/api/views/sync', {
+        method: 'POST',
+        body: built.request,
+      });
+
+      if (response.status === 'generation_mismatch' || response.generation !== curMeta.generation) {
+        const backup = createGenerationBackupPayload(
+          curState,
+          curMeta.generation,
+          response.generation,
+          Date.now(),
+        );
+        try {
+          window.localStorage.setItem(backup.key, backup.value);
+        } catch {
+          setStorageOk(false);
+        }
+        const adopted = adoptCloudSnapshot(curState, response);
+        commitSyncResult(adopted);
+        setPreview(null);
+        setLastSyncedAt(Date.now());
+        setSyncStatus('synced');
+        setSyncNotice(
+          `云端数据已恢复（同步代次 ${curMeta.generation} → ${response.generation}）；恢复前的本机视图已先另存到浏览器存储（${backup.key}）。`,
+        );
+        return;
+      }
+
+      const applied = applySyncResult({
+        state: curState,
+        meta: curMeta,
+        sent: built.sent,
+        snapshot: response,
+      });
+      commitSyncResult(applied);
+      setLastSyncedAt(Date.now());
+      if (applied.events.length > 0) {
+        setSyncNotice(applied.events.map((event) => event.message).join(' '));
+      }
+      setSyncStatus(hasPendingConflicts(applied.meta) ? 'conflict' : 'synced');
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status === 401) {
+        setAuth({
+          loading: false,
+          authenticated: false,
+          configured: authRef.current.configured,
+        });
+        setPreview(null);
+        setSyncStatus('local');
+        setSyncNotice('登录已过期，请重新登录；本机视图没有被改动。');
+      } else {
+        setSyncStatus('error');
+        setSyncError(
+          error instanceof Error ? error.message : '同步失败，本机视图已保留，请检查网络后重试。',
+        );
+      }
+    } finally {
+      syncInFlightRef.current = false;
+      if (syncQueuedRef.current) {
+        syncQueuedRef.current = false;
+        if (!hasPendingConflicts(metaRef.current)) {
+          window.setTimeout(() => syncRunRef.current(forcePull), 0);
+        }
+      }
+    }
+  }
+  syncRunRef.current = (forcePull = false) => {
+    void runSync(forcePull);
+  };
+
+  useEffect(() => {
+    try {
+      const storedMeta = parseSyncMeta(window.localStorage.getItem(SYNC_META_KEY));
+      metaRef.current = storedMeta;
+      setMetaState(storedMeta);
+      const parsed = parseStoredConfig(window.localStorage.getItem(STORAGE_KEY));
+      const initial = parsed ?? createDefaultState();
+      stateRef.current = initial;
+      setState(initial);
+    } catch {
+      const initial = createDefaultState();
+      stateRef.current = initial;
+      setState(initial);
+      setStorageOk(false);
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const me = await apiRequest<MeResponse>('/api/auth/me');
+        if (cancelled) return;
+        setAuth({
+          loading: false,
+          authenticated: Boolean(me.authenticated),
+          configured: me.configured !== false,
+        });
+        if (me.authenticated) {
+          syncRunRef.current(true);
+        } else {
+          setSyncStatus('local');
+        }
+      } catch (error) {
+        if (cancelled) return;
+        const offline = error instanceof ApiClientError && error.status === 0;
+        setAuth({ loading: false, authenticated: false, configured: !offline });
+        setSyncStatus('local');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -236,6 +538,22 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
   }, [state]);
 
   useEffect(() => {
+    const trigger = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (authRef.current.authenticated) syncRunRef.current(true);
+    };
+    window.addEventListener('online', trigger);
+    window.addEventListener('focus', trigger);
+    document.addEventListener('visibilitychange', trigger);
+    return () => {
+      window.removeEventListener('online', trigger);
+      window.removeEventListener('focus', trigger);
+      document.removeEventListener('visibilitychange', trigger);
+      if (syncTimerRef.current !== null) window.clearTimeout(syncTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
     setRenameDraft(view?.title ?? '');
   }, [view?.id, view?.title]);
 
@@ -246,9 +564,6 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
       </div>
     );
   }
-
-  const apply = (updater: (s: ScreenerState) => ScreenerState) =>
-    setState((s) => (s ? updater(s) : s));
 
   const enabledOrdered = INDEX_ORDER.filter((id) => view.indices[id].enabled);
   const partialYear = Number(cutoff.slice(0, 4));
@@ -270,6 +585,141 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
       ? mixedTokens.some((t) => !t.endsWith('.close'))
       : enabledOrdered.some((id) => tokensForIndex(view.indices[id]).length > 1);
   const canExport = result.series.length > 0;
+  const mergePreview: MergePreview | null =
+    preview && state ? buildMergePreview(state, preview) : null;
+  const pendingList = Object.values(metaState.pending);
+  const previewUnresolved =
+    mergePreview?.conflicts.filter((item) => !previewChoices[item.id]).length ?? 0;
+  const syncStatusText = auth.loading
+    ? '检查登录状态…'
+    : !auth.authenticated
+      ? '仅本机（登录后可跨设备同步）'
+      : syncStatus === 'preview'
+        ? '等待首次合并确认'
+        : syncStatus === 'syncing'
+          ? '同步中…'
+          : syncStatus === 'conflict'
+            ? `有 ${pendingList.length} 个冲突待处理`
+            : syncStatus === 'error'
+              ? '同步失败（本机修改已保留）'
+              : syncStatus === 'synced'
+                ? '已同步'
+                : '已登录，待同步';
+
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!loginPassword || loginBusy) return;
+    setLoginBusy(true);
+    setLoginError(null);
+    try {
+      await apiRequest<LoginResponse>('/api/auth/login', {
+        method: 'POST',
+        body: { password: loginPassword },
+      });
+      setAuth({ loading: false, authenticated: true, configured: true });
+      setLoginPassword('');
+      setShowLogin(false);
+      setSyncNotice(null);
+      syncRunRef.current(true);
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : '登录失败，请稍后再试。');
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await apiRequest('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // 网络失败时仍退出本机登录态；下次请求会由服务端校验 Cookie。
+    }
+    setAuth({ loading: false, authenticated: false, configured: true });
+    setShowLogin(false);
+    setPreview(null);
+    setSyncStatus('local');
+    setSyncNotice(null);
+  };
+
+  const handleResolveConflict = (id: string, choice: MergeChoice) => {
+    const cur = stateRef.current;
+    if (!cur) return;
+    const resolved = resolveConflict(cur, metaRef.current, id, choice);
+    setLocalState(resolved.state);
+    updateMeta(resolved.meta);
+    if (resolved.needsSync) {
+      syncRunRef.current();
+    } else if (hasPendingConflicts(resolved.meta)) {
+      setSyncStatus('conflict');
+    } else {
+      setSyncStatus('synced');
+    }
+  };
+
+  const handleConfirmMerge = async () => {
+    if (!preview || previewBusy) return;
+    const cur = stateRef.current;
+    if (!cur) return;
+    const plan = planFirstMerge(cur, preview, previewChoices);
+    if (!plan.ok) {
+      setPreviewError(plan.error);
+      return;
+    }
+    setPreviewBusy(true);
+    setPreviewError(null);
+    try {
+      const baseMeta = adoptCloudSnapshot(plan.state, preview).meta;
+      const response = await apiRequest<SyncSnapshot>('/api/views/sync', {
+        method: 'POST',
+        body: plan.request,
+      });
+      if (response.status === 'generation_mismatch' || response.generation !== preview.generation) {
+        const backup = createGenerationBackupPayload(
+          plan.state,
+          preview.generation,
+          response.generation,
+          Date.now(),
+        );
+        try {
+          window.localStorage.setItem(backup.key, backup.value);
+        } catch {
+          setStorageOk(false);
+        }
+        const adopted = adoptCloudSnapshot(plan.state, response);
+        commitSyncResult(adopted);
+        setPreview(null);
+        setLastSyncedAt(Date.now());
+        setSyncStatus('synced');
+        setSyncNotice('合并前云端同步代次发生变化，已先把本机副本另存到浏览器存储，再采用最新云端快照。');
+        return;
+      }
+      const applied = applySyncResult({
+        state: plan.state,
+        meta: baseMeta,
+        sent: plan.sent,
+        snapshot: response,
+      });
+      commitSyncResult(applied);
+      setPreview(null);
+      setPreviewChoices({});
+      setLastSyncedAt(Date.now());
+      if (applied.events.length > 0) {
+        setSyncNotice(applied.events.map((event) => event.message).join(' '));
+      }
+      setSyncStatus(hasPendingConflicts(applied.meta) ? 'conflict' : 'synced');
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status === 401) {
+        setAuth({ loading: false, authenticated: false, configured: true });
+        setPreview(null);
+        setSyncStatus('local');
+        setSyncNotice('登录已过期，请重新登录后再合并；本机视图没有被改动。');
+      } else {
+        setPreviewError(error instanceof Error ? error.message : '合并同步失败，请稍后再试。');
+      }
+    } finally {
+      setPreviewBusy(false);
+    }
+  };
 
   const handleBullish = () => {
     if (!canBullish) return;
@@ -333,16 +783,22 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
         setNotice({ kind: 'error', text: `导入失败：${parsed.error}。当前视图没有被改动。` });
         return;
       }
+      const syncHint = auth.authenticated
+        ? '已登录：这些变更会同步到云端；同 id 不同内容会出现冲突让你选择保留哪份。'
+        : '当前未登录，只替换本机视图。';
       if (
         !window.confirm(
-          `导入会用文件里的 ${parsed.state.views.length} 个视图替换当前的 ${state.views.length} 个视图，继续吗？`,
+          `导入会用文件里的 ${parsed.state.views.length} 个视图替换当前的 ${state.views.length} 个视图。${syncHint}继续吗？`,
         )
       ) {
         return;
       }
-      setState(parsed.state);
+      apply(() => parsed.state);
       setManagerOpen(false);
-      setNotice({ kind: 'ok', text: `已导入 ${parsed.state.views.length} 个视图。` });
+      setNotice({
+        kind: 'ok',
+        text: `已导入 ${parsed.state.views.length} 个视图${auth.authenticated ? '，正在同步到云端。' : '。'}`,
+      });
     } catch {
       setNotice({ kind: 'error', text: '导入失败：读取文件出错。当前视图没有被改动。' });
     } finally {
@@ -399,6 +855,318 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
           自动保存于本机浏览器
         </p>
       </div>
+
+      <div
+        className="screener-sync mt-[0.7rem] flex flex-wrap items-center gap-x-[0.6rem] gap-y-[0.4rem] rounded-[12px] border border-line-soft bg-[rgba(255,253,248,0.55)] px-[0.85rem] py-[0.55rem] text-[0.76rem] text-ink-soft"
+        role="status"
+        aria-live="polite"
+        data-sync-status={syncStatus}
+      >
+        <span className="font-semibold text-ink-soft">云端同步：{syncStatusText}</span>
+        {syncStatus === 'error' && syncError && (
+          <span className="text-[#7e2f25]">{syncError}</span>
+        )}
+        {auth.authenticated && syncStatus === 'synced' && lastSyncedAt && (
+          <span className="text-muted">上次 {formatTime(lastSyncedAt)}</span>
+        )}
+        {syncStatus === 'error' && (
+          <button
+            type="button"
+            className="btn btn--outline btn--small"
+            onClick={() => syncRunRef.current(true)}
+          >
+            重试
+          </button>
+        )}
+        <span className="ml-auto flex flex-wrap items-center gap-[0.4rem]">
+          {auth.loading ? null : auth.authenticated ? (
+            <>
+              {metaState.hasSynced ? (
+                <button
+                  type="button"
+                  className="btn btn--outline btn--small"
+                  disabled={syncStatus === 'syncing'}
+                  onClick={() => syncRunRef.current(true)}
+                >
+                  立即同步
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn--outline btn--small"
+                  disabled={syncStatus === 'syncing' || syncStatus === 'preview'}
+                  onClick={() => syncRunRef.current(true)}
+                >
+                  开始合并
+                </button>
+              )}
+              <button type="button" className="btn btn--outline btn--small" onClick={handleLogout}>
+                退出登录
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn btn--outline btn--small"
+              aria-expanded={showLogin}
+              onClick={() => {
+                setShowLogin((open) => !open);
+                setLoginError(null);
+              }}
+            >
+              {showLogin ? '收起登录' : '登录同步'}
+            </button>
+          )}
+        </span>
+      </div>
+
+      {!auth.authenticated && showLogin && (
+        <form
+          className="mt-[0.6rem] flex flex-wrap items-end gap-x-[0.65rem] gap-y-[0.5rem] rounded-[12px] border border-gold-line bg-surface-gold px-[0.85rem] py-[0.7rem]"
+          onSubmit={handleLogin}
+          aria-label="登录以同步视图"
+        >
+          <label className="flex min-w-[220px] flex-[1_1_260px] flex-col gap-1 text-[0.74rem] text-muted">
+            管理员口令
+            <input
+              className="text-input min-h-10 w-full rounded-[10px] border border-line bg-surface px-[0.7rem] text-ink focus:border-gold-line"
+              type="password"
+              name="password"
+              autoComplete="current-password"
+              value={loginPassword}
+              disabled={loginBusy || auth.configured === false}
+              onChange={(event) => setLoginPassword(event.target.value)}
+              aria-label="管理员口令"
+            />
+          </label>
+          <button
+            type="submit"
+            className="btn btn--primary btn--small"
+            disabled={loginBusy || !loginPassword || auth.configured === false}
+          >
+            {loginBusy ? '登录中…' : '登录'}
+          </button>
+          <button
+            type="button"
+            className="btn btn--outline btn--small"
+            onClick={() => {
+              setShowLogin(false);
+              setLoginPassword('');
+              setLoginError(null);
+            }}
+          >
+            取消
+          </button>
+          {auth.configured === false && (
+            <p className="m-0 basis-full text-[0.74rem] leading-[1.7] text-muted">
+              保存服务尚未配置管理员口令或签名密钥（Worker Secrets），当前只能使用本机视图。
+            </p>
+          )}
+          {loginError && (
+            <p className="m-0 basis-full text-[0.76rem] leading-[1.7] text-[#7e2f25]" role="alert">
+              {loginError}
+            </p>
+          )}
+        </form>
+      )}
+
+      {syncNotice && (
+        <p className="screener-sync-notice mt-[0.6rem] rounded-[10px] border border-gold-line bg-[#f6f1df] px-[0.85rem] py-2 text-[0.78rem] leading-[1.7] text-gold-strong" role="status">
+          {syncNotice}
+          <button
+            type="button"
+            className="ml-2 cursor-pointer border-0 bg-transparent text-[0.78rem] text-ink-soft underline"
+            onClick={() => setSyncNotice(null)}
+          >
+            知道了
+          </button>
+        </p>
+      )}
+
+      {pendingList.length > 0 && (
+        <section
+          className="screener-conflicts mt-[0.7rem] flex flex-col gap-2 rounded-[14px] border border-[#e3c2b8] bg-up-bg px-[0.95rem] py-[0.75rem]"
+          aria-label="同步冲突待处理"
+        >
+          <h3 className="m-0 text-[0.95rem] text-[#7e2f25]">同步冲突待处理</h3>
+          <ul className="m-0 flex list-none flex-col gap-[0.55rem] p-0">
+            {pendingList.map((item) => {
+              const localTitle = item.local?.title ?? '（本机已删除）';
+              const serverTitle =
+                item.server?.content?.title ??
+                (item.server?.deleted ? '云端已删除' : '云端没有记录');
+              const description =
+                item.reason === 'deleted'
+                  ? `本机改过「${localTitle}」，但它在其他设备已删除。默认保留删除；本机修改已暂存，可随时恢复。`
+                  : item.reason === 'unknown'
+                    ? `「${localTitle}」在云端突然找不到了；可重新提交本机版本或放弃。`
+                    : `「${localTitle}」与云端「${serverTitle}」都被修改过，请明确保留哪份。`;
+              return (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-x-[0.7rem] gap-y-[0.4rem] text-[0.8rem] leading-[1.7] text-ink-soft"
+                  data-conflict-id={item.id}
+                  data-conflict-reason={item.reason}
+                >
+                  <span className="min-w-[220px] flex-[1_1_320px]">{description}</span>
+                  <span className="flex flex-wrap items-center gap-[0.4rem]">
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--small"
+                      onClick={() => handleResolveConflict(item.id, 'local')}
+                    >
+                      {item.reason === 'deleted'
+                        ? '恢复该视图'
+                        : item.reason === 'unknown'
+                          ? '重新提交本机版本'
+                          : '保留本机版本'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--outline btn--small"
+                      onClick={() => handleResolveConflict(item.id, 'cloud')}
+                    >
+                      {item.reason === 'deleted'
+                        ? '保持删除'
+                        : item.reason === 'unknown'
+                          ? '放弃本机版本'
+                          : '使用云端版本'}
+                    </button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {preview && mergePreview && (
+        <section
+          id="merge-preview"
+          className="mt-[0.7rem] flex flex-col gap-2 rounded-[14px] border border-gold-line bg-surface-gold px-[0.95rem] py-[0.8rem]"
+          aria-label="首次合并预览"
+        >
+          <h3 className="m-0 text-[1rem]">首次同步：先确认合并预览</h3>
+          <p className="m-0 text-[0.78rem] leading-[1.7] text-ink-soft">
+            云端已有 {mergePreview.cloudCount} 个视图，本机有 {mergePreview.localCount} 个。两边独有视图会取并集；相同 id
+            但内容不同或一方已删除时，需要在下面明确选择，不会静默覆盖或丢掉任一边。
+          </p>
+          <ul className="m-0 flex list-none flex-col gap-[0.45rem] p-0">
+            {mergePreview.items.map((item) => {
+              const title =
+                item.local?.title ?? item.server?.content?.title ?? item.id;
+              return (
+                <li
+                  key={item.id}
+                  className="rounded-[10px] border border-line-soft bg-surface px-[0.7rem] py-[0.5rem] text-[0.79rem] leading-[1.7] text-ink-soft"
+                  data-merge-item={item.id}
+                  data-merge-status={item.status}
+                >
+                  <span className="font-semibold text-ink">{title}</span>
+                  {item.status === 'same' && (
+                    <span className="ml-2 text-muted">两边一致</span>
+                  )}
+                  {item.status === 'local-only' && (
+                    <span className="ml-2 text-muted">仅本机，合并后上传云端</span>
+                  )}
+                  {item.status === 'cloud-only' && (
+                    <span className="ml-2 text-muted">仅云端，合并后加入本机</span>
+                  )}
+                  {item.status === 'conflict' && (
+                    <div className="mt-[0.35rem] flex flex-wrap items-center gap-x-[0.8rem] gap-y-[0.35rem]">
+                      {item.reason === 'deleted' ? (
+                        <>
+                          <span className="text-muted">本机保留过该视图，但云端已删除：</span>
+                          <label className="inline-flex min-h-[34px] cursor-pointer items-center gap-[0.35rem]">
+                            <input
+                              type="radio"
+                              name={`merge-${item.id}`}
+                              checked={previewChoices[item.id] === 'local'}
+                              onChange={() =>
+                                setPreviewChoices((prev) => ({ ...prev, [item.id]: 'local' }))
+                              }
+                            />
+                            恢复本机版本
+                          </label>
+                          <label className="inline-flex min-h-[34px] cursor-pointer items-center gap-[0.35rem]">
+                            <input
+                              type="radio"
+                              name={`merge-${item.id}`}
+                              checked={previewChoices[item.id] === 'cloud'}
+                              onChange={() =>
+                                setPreviewChoices((prev) => ({ ...prev, [item.id]: 'cloud' }))
+                              }
+                            />
+                            保持云端删除
+                          </label>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-muted">本机与云端内容不同：</span>
+                          <label className="inline-flex min-h-[34px] cursor-pointer items-center gap-[0.35rem]">
+                            <input
+                              type="radio"
+                              name={`merge-${item.id}`}
+                              checked={previewChoices[item.id] === 'local'}
+                              onChange={() =>
+                                setPreviewChoices((prev) => ({ ...prev, [item.id]: 'local' }))
+                              }
+                            />
+                            保留本机版本
+                          </label>
+                          <label className="inline-flex min-h-[34px] cursor-pointer items-center gap-[0.35rem]">
+                            <input
+                              type="radio"
+                              name={`merge-${item.id}`}
+                              checked={previewChoices[item.id] === 'cloud'}
+                              onChange={() =>
+                                setPreviewChoices((prev) => ({ ...prev, [item.id]: 'cloud' }))
+                              }
+                            />
+                            使用云端版本（{item.server?.content?.title ?? '—'}）
+                          </label>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {previewUnresolved > 0 && (
+            <p className="m-0 text-[0.76rem] text-[#7e2f25]" role="alert">
+              还有 {previewUnresolved} 个冲突需要选择保留哪份。
+            </p>
+          )}
+          {previewError && (
+            <p className="m-0 text-[0.76rem] text-[#7e2f25]" role="alert">
+              {previewError}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-[0.45rem]">
+            <button
+              type="button"
+              className="btn btn--primary btn--small"
+              disabled={previewBusy || previewUnresolved > 0}
+              onClick={handleConfirmMerge}
+            >
+              {previewBusy ? '合并中…' : '确认合并并同步'}
+            </button>
+            <button
+              type="button"
+              className="btn btn--outline btn--small"
+              disabled={previewBusy}
+              onClick={() => {
+                setPreview(null);
+                setPreviewError(null);
+                setSyncStatus('local');
+              }}
+            >
+              稍后合并（保持本机）
+            </button>
+          </div>
+        </section>
+      )}
 
       {managerOpen && (
         <section
@@ -487,17 +1255,47 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                 type="button"
                 className="btn btn--outline btn--small"
                 onClick={() => {
-                  if (window.confirm('恢复默认预置会丢弃当前全部视图的修改，继续吗？')) {
-                    setState(createDefaultState());
-                    setNotice({ kind: 'ok', text: '已恢复三个默认预置视图。' });
+                  const next = addMissingPresets(state);
+                  if (next === state) {
+                    setNotice({
+                      kind: 'info',
+                      text: '默认预置已齐全；已改过的同名预置与自建视图不会被覆盖或删除。',
+                    });
+                    return;
                   }
+                  apply((s) => addMissingPresets(s));
+                  setNotice({
+                    kind: 'ok',
+                    text: '已补齐缺少的默认预置；自建视图与改过的预置保持不变。',
+                  });
                 }}
               >
                 恢复默认预置
               </button>
+              <button
+                type="button"
+                className="btn btn--danger btn--small"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      '全部重置会删除所有自建视图、丢弃已改动的视图并恢复默认三项预置，继续吗？',
+                    ) &&
+                    window.confirm(
+                      auth.authenticated
+                        ? '再次确认：本机与云端都会删掉自建视图（云端保留删除墓碑），继续吗？'
+                        : '再次确认：本机上的自建视图与修改都会被清空，继续吗？',
+                    )
+                  ) {
+                    apply(() => createDefaultState());
+                    setNotice({ kind: 'ok', text: '已全部重置为三个默认预置视图。' });
+                  }
+                }}
+              >
+                全部重置
+              </button>
             </div>
             <p className="text-[0.72rem] leading-[1.75] text-muted">
-              视图、条件与当前视图会自动存到本机浏览器（刷新不丢）；导出 JSON 可备份或迁移到别的设备。
+              视图、条件与当前视图会自动存到本机浏览器（刷新不丢）；「恢复默认预置」只补齐缺少的预置，不删自建视图。导出 JSON 可备份或迁移到别的设备。
             </p>
           </div>
         </section>

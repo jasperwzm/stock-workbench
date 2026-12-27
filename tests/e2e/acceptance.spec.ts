@@ -134,15 +134,22 @@ test('筛选台：预置 golden / 编辑自动存 / 刷新不丢 / 视图管理�
   await page.getByRole('button', { name: '删除', exact: true }).click();
   await expect(page.locator('.view-tab')).toHaveCount(4);
 
-  // 恢复默认预置
+  // 恢复默认预置只补齐缺少的预置，不删自建视图、不覆盖已改视图
   await expect(page.locator('#view-manager')).toBeVisible();
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: '恢复默认预置' }).click();
+  await expect(page.locator('.view-tab')).toHaveCount(4);
+  await expect(page.locator('.view-tab').nth(2)).toHaveText('改名后的视图');
+
+  // 全部重置需要二次确认，才恢复三个默认预置
+  const acceptReset = (dialog: import('@playwright/test').Dialog) => dialog.accept();
+  page.on('dialog', acceptReset);
+  await page.getByRole('button', { name: '全部重置' }).click();
   await expect(page.locator('.view-tab')).toHaveText([
     '上证 · EMA5 多头',
     '创业板 · EMA5 多头',
     '混合 · 上证EMA20 + 创业板5/20',
   ]);
+  page.off('dialog', acceptReset);
 });
 
 test('筛选台：一键多头排列与 CSV / PNG / JSON 导入导出（验收 3）', async ({ page, context }) => {
