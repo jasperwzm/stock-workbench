@@ -792,7 +792,7 @@ class WranglerD1:
     def _run(self, args: Sequence[str]) -> subprocess.CompletedProcess:
         cmd = ["pnpm", "exec", "wrangler", *args]
         env = os.environ.copy()
-        env.setdefault("WRANGLER_HIDE_BANNER", "1")
+        env["WRANGLER_HIDE_BANNER"] = "true"
         env.setdefault("GIT_TERMINAL_PROMPT", "0")
         proc = subprocess.run(
             cmd,

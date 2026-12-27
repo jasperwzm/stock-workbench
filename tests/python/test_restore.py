@@ -1273,5 +1273,16 @@ class PreviewAndValidationTests(RestoreTestBase):
         self.assertIn("confirm", source)
 
 
+class WranglerD1EnvTests(unittest.TestCase):
+    def test_wrangler_banner_env_uses_boolean_string(self) -> None:
+        completed = mock.Mock(returncode=0, stdout="[]", stderr="")
+        with mock.patch.dict(os.environ, {"WRANGLER_HIDE_BANNER": "1"}, clear=False), \
+                mock.patch.object(restore_module.subprocess, "run", return_value=completed) as run:
+            wrangler = restore_module.WranglerD1(Path("."))
+            wrangler._run(("d1", "execute", "stock-workbench"))
+        env = run.call_args.kwargs["env"]
+        self.assertEqual(env["WRANGLER_HIDE_BANNER"], "true")
+
+
 if __name__ == "__main__":
     unittest.main()
