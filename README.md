@@ -3,6 +3,8 @@
 个人自用的股票投研工作台，公网地址（上线后）：<https://jasperwzm.github.io/stock-workbench/>
 
 > 当前状态：**一期已上线** · <https://jasperwzm.github.io/stock-workbench/>
+>
+> 二期（2A–2D）代码与离线测试已完成；真实 Cloudflare / GitHub Actions 的部署与实测验收步骤见[阶段二部署与验收手册](./docs/阶段二部署与验收手册.md)。
 
 ## 文档
 
@@ -10,6 +12,8 @@
 - [阶段一需求分析](./docs/阶段一需求分析.md)
 - [阶段二需求分析](./docs/阶段二需求分析.md)
 - [阶段二需求分析审核](./docs/阶段二需求分析审核.md)
+- [阶段二实施计划](./docs/阶段二实施计划.md)
+- [阶段二部署与验收手册](./docs/阶段二部署与验收手册.md)
 - [阶段一编码计划](./docs/阶段一编码计划.md)
 - [阶段规划](./docs/阶段规划.md)
 - [功能清单](./docs/功能清单.md)
@@ -20,7 +24,7 @@
 | 阶段 | 内容 | 状态 |
 | --- | --- | --- |
 | 一期 | 纯静态站上线（Astro + React 岛 + ECharts 本地打包，GitHub Pages） | 已上线 |
-| 二期 | 写作在线编辑 / 新建 / 保存，筛选台视图云端同步，数据自动更新，备份与恢复 | 未开始 |
+| 二期 | 写作在线编辑 / 新建 / 保存，筛选台视图云端同步，数据自动更新，备份与恢复 | 代码完成，待部署实测验收 |
 | 三期 | 策略配置、回测与调参、选股扫描器、候选池、成交导入、组合跟踪、站内提醒 | 未开始 |
 | 四期 | 盘中实时行情、微信推送、AI 解读、港美股 / 更多指数、移动端图表增强 | 未开始 |
 
@@ -38,11 +42,11 @@ stock-workbench/
 ├── data/
 │   ├── snapshots/     # 随站发布的公开快照
 │   └── schema/        # 数据字典 / 校验规则
-├── scripts/           # Python 数据管道（二期起自动调度）
-├── workers/           # 二期起：Cloudflare Workers API / 定时逻辑
-├── tests/             # 测试用例与 fixture
-├── docs/              # 需求 / 技术方案 / 规划 / 参考
-└── .github/workflows/ # CI / 数据任务 / 备份
+├── scripts/           # Python 数据管道（scripts/data）与备份 / 恢复（scripts/backup）
+├── workers/           # Cloudflare Workers API + D1 迁移 + Cron
+├── tests/             # 测试用例与 fixture（unit / workers / python / e2e）
+├── docs/              # 需求 / 技术方案 / 规划 / 实施与验收手册
+└── .github/workflows/ # Pages 发布 / 数据更新 / 备份 / 恢复
 ```
 
 ## 约定
@@ -59,6 +63,10 @@ stock-workbench/
 
 公网地址：<https://jasperwzm.github.io/stock-workbench/>
 
+## 二期部署与验收
+
+二期首次部署前需准备 Cloudflare D1 / R2、替换 `workers/wrangler.toml` 的 `database_id` 占位符、配置 GitHub Actions Secrets / Variables 与 Worker Secrets，并应用远程 D1 迁移（0001–0005）；Worker 变更需手动部署，不随 push 自动上线。备份、恢复演练与完整验收清单见[阶段二部署与验收手册](./docs/阶段二部署与验收手册.md)。
+
 ## 本地开发
 
 需要 Node ≥ 22.12 与 pnpm ≥ 10（版本锁定见 `package.json` 的 `packageManager`，可用 `corepack enable` 启用）。
@@ -67,10 +75,12 @@ stock-workbench/
 pnpm install --frozen-lockfile
 pnpm dev           # 本地开发（带 /stock-workbench/ 前缀）
 pnpm check         # tsc 类型检查（含 .astro，见 tsconfig.json 的 contentMappers）
-pnpm test          # vitest 纯函数 / 数据 / 配置测试
+pnpm test          # vitest 纯函数 / Worker / 数据测试
 pnpm build         # 静态构建到 dist/
 pnpm preview       # 预览构建产物
 pnpm test:e2e      # Playwright 验收；本机用系统 Chrome（PW_CHANNEL=chromium 可用自带浏览器）
+pnpm worker:dry-run # 校验 Worker 打包（部署前先跑）
+python3 -m unittest discover -s tests/python  # 数据源 / 备份 / 恢复离线测试
 ```
 
 - 数据快照字段说明见 [data/schema/snapshots.md](./data/schema/snapshots.md)；
