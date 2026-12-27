@@ -28,6 +28,20 @@ describe('数据快照', () => {
     expect(sz.rows[sz.rows.length - 1][1]).toBeCloseTo(2189.3339, 4);
   });
 
+  it('快照与 manifest 带 source / asOf / fetchedAt 元数据', () => {
+    for (const payload of [sh, sz, sentiment, fearGreed]) {
+      expect(payload.source).toBeTruthy();
+      expect(payload.asOf).toBe('2026-12-25');
+      expect(payload.fetchedAt).toBeTruthy();
+    }
+    for (const file of manifest.files) {
+      expect(file.asOf).toBe('2026-12-25');
+      expect(file.fetchedAt).toBeTruthy();
+      expect(file.source).toBeTruthy();
+    }
+    expect(manifest.dataCutoff).toBe('2026-12-25');
+  });
+
   it('情绪快照的列顺序与最新交易日数据', () => {
     expect(sentiment.columns).toEqual([
       'date',

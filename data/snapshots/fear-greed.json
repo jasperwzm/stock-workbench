@@ -1,11 +1,1 @@
-{
-  "schemaVersion": 1,
-  "scope": "A 股 · 上证宏观恐贪",
-  "value": 52.8,
-  "status": "中性",
-  "date": "2026-12-25",
-  "source": "聚变智研 FusionIntel 公共接口",
-  "sourceUrl": "https://fusionintel.net/docs",
-  "fetchedAt": "2026-12-26",
-  "note": "一期只做最新值快照，不做历史曲线；不是韭圈儿口径，不混用。"
-}
+{"schemaVersion":1,"scope":"A 股 · 上证宏观恐贪","value":52.8,"status":"中性","date":"2026-12-25","source":"聚变智研 FusionIntel 公共接口","sourceUrl":"https://fusionintel.net/docs","fetchedAt":"2026-12-26","note":"一期只做最新值快照，不做历史曲线；不是韭圈儿口径，不混用。","asOf":"2026-12-25"}
