@@ -1,0 +1,173 @@
+name: Update Market Data
+
+# 交易日盘后更新四项公开快照：上证 / 创业板日线、市场广度、聚变智研恐贪最新值。
+# - 主调度：Cloudflare Cron（2C-3）通过 workflow_dispatch 触发 16:30 / 18:30 两档；
+# - 兜底：Actions schedule 低频触发（周一至周五，节假日由交易日探针判定，不按工作日硬更新）；
+# - 手动补跑：Actions 页面 Run workflow，可选档位与回放时间。
+# 任一抓取 / 校验失败：退出码非 0，工作流失败（GitHub 自动邮件通知），旧快照不被覆盖、不提交。
+on:
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: '档位：1630 = 16:30 首跑（未发布允许等待），1830 = 18:30 补跑（仍未发布视为失败）'
+        required: false
+        default: '1830'
+        type: choice
+        options:
+          - '1630'
+          - '1830'
+      now:
+        description: '可选：覆盖当前时间（ISO 8601，仅本地回放 / 调试用）'
+        required: false
+        default: ''
+        type: string
+  schedule:
+    # 16:30 / 18:30 Asia/Shanghai = 08:30 / 10:30 UTC。以 Cloudflare Cron 为主，这里仅作兜底。
+    - cron: '30 8 * * 1-5'
+    - cron: '30 10 * * 1-5'
+
+# 只申请必要权限：提交快照到 main、显式触发 Pages 发布工作流。
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: update-market-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Resolve slot
+        id: slot
+        env:
+          INPUT_SLOT: ${{ inputs.slot }}
+          INPUT_NOW: ${{ inputs.now }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          set -euo pipefail
+          slot="$INPUT_SLOT"
+          if [ -z "$slot" ]; then
+            case "$SCHEDULE" in
+              '30 8 * * 1-5') slot="1630" ;;
+              '30 10 * * 1-5') slot="1830" ;;
+              *) slot="1830" ;;
+            esac
+          fi
+          case "$slot" in
+            1630|1830) ;;
+            *) echo "::error::未知档位: $slot"; exit 1 ;;
+          esac
+          echo "slot=$slot" >> "$GITHUB_OUTPUT"
+          echo "now=$INPUT_NOW" >> "$GITHUB_OUTPUT"
+          echo "档位: $slot"
+
+      - name: Run offline datasource tests
+        run: python3 -m unittest discover -s tests/python
+
+      - name: Update, validate and publish snapshots
+        id: publish
+        env:
+          SLOT: ${{ steps.slot.outputs.slot }}
+          NOW: ${{ steps.slot.outputs.now }}
+          RAW_DIR: ${{ runner.temp }}/raw
+          # 可选同口径镜像；未配置时只走聚变智研公共接口，不自动切到韭圈儿等其他口径。
+          FEAR_GREED_FALLBACK_URL: ${{ vars.FEAR_GREED_FALLBACK_URL }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "pushed=false" >> "$GITHUB_OUTPUT"
+
+          # 允许提交的路径：只限自动取数负责的五份快照 / 元数据文件。
+          allowed_paths="$(printf '%s\n' \
+            'data/snapshots/screener/sh000001.json' \
+            'data/snapshots/screener/sz399006.json' \
+            'data/snapshots/sentiment.json' \
+            'data/snapshots/fear-greed.json' \
+            'data/snapshots/manifest.json')"
+
+          check_only_allowed_paths() {
+            local tmp="$1"
+            while IFS= read -r line; do
+              [ -n "$line" ] || continue
+              if ! printf '%s\n' "$allowed_paths" | grep -Fxq -- "$line"; then
+                echo "::error::检测到自动取数职责范围外的文件改动，拒绝提交:"
+                cat "$tmp"
+                exit 1
+              fi
+            done < "$tmp"
+          }
+
+          for attempt in 1 2 3; do
+            echo "第 ${attempt} 次尝试：对齐最新 main 后取数"
+            # 重跑前先对齐最新 main，绝不 force-push，也不碰同时发生的写作 / 视图 / 备份改动。
+            git fetch origin main
+            git reset --hard origin/main
+
+            args=(--slot "$SLOT" --raw-dir "$RAW_DIR")
+            if [ -n "$NOW" ]; then
+              args+=(--now "$NOW")
+            fi
+            # 失败（抓取或校验不过）时脚本退出码非 0，本步骤立即失败：不提交、不覆盖旧快照。
+            python3 -m scripts.data.update_snapshots "${args[@]}"
+
+            status_file="$(mktemp)"
+            changed_file="$(mktemp)"
+            git status --porcelain -uall | cut -c4- > "$status_file"
+            check_only_allowed_paths "$status_file"
+
+            if [ ! -s "$status_file" ]; then
+              echo "无快照改动（幂等 / 16:30 尚未发布），跳过提交与发布触发"
+              exit 0
+            fi
+
+            git add -- data/snapshots
+            git diff --cached --name-only > "$changed_file"
+            check_only_allowed_paths "$changed_file"
+
+            commit_date="$(TZ=Asia/Shanghai date +%F)"
+            git commit -m "chore(data): 自动更新日线快照 ${commit_date}"
+            commit_sha="$(git rev-parse HEAD)"
+
+            if git push origin HEAD:main; then
+              echo "pushed=true" >> "$GITHUB_OUTPUT"
+              echo "commit=$commit_sha" >> "$GITHUB_OUTPUT"
+              echo "已提交并推送 ${commit_sha}"
+              exit 0
+            fi
+
+            echo "推送被拒绝（期间 main 有新提交），重新对齐后再跑一次"
+            sleep $((attempt * 5))
+          done
+
+          echo "::error::连续 3 次推送失败，放弃本次更新（未 force-push）"
+          exit 1
+
+      - name: Trigger Pages deploy
+        if: steps.publish.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT_SHA: ${{ steps.publish.outputs.commit }}
+        run: |
+          set -euo pipefail
+          # 注意：用默认 GITHUB_TOKEN 推送的提交不会自动触发下游 push 工作流（Deploy to GitHub Pages）。
+          # workflow_dispatch 是该规则的白名单例外，因此这里显式派发一次发布，确保公开页面真的更新。
+          if ! gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main; then
+            echo "::error::数据已提交 ${COMMIT_SHA}，但触发 Deploy to GitHub Pages 失败；请手动重跑该 workflow"
+            exit 1
+          fi
+          echo "已触发 Deploy to GitHub Pages（数据提交 ${COMMIT_SHA}）"
