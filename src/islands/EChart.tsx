@@ -1,66 +1,106 @@
 import { useEffect, useRef } from 'react';
-import * as echarts from 'echarts/core';
-import { LineChart } from 'echarts/charts';
-import {
-  AriaComponent,
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-} from 'echarts/components';
-import { CanvasRenderer } from 'echarts/renderers';
 import type { EChartsCoreOption, EChartsType } from 'echarts/core';
 
-echarts.use([LineChart, GridComponent, TooltipComponent, LegendComponent, AriaComponent, CanvasRenderer]);
+type EChartsRuntime = typeof import('./echarts-runtime');
+let runtimePromise: Promise<EChartsRuntime> | null = null;
+
+function loadRuntime(): Promise<EChartsRuntime> {
+  runtimePromise ??= import('./echarts-runtime');
+  return runtimePromise;
+}
 
 export interface EChartProps {
   option: EChartsCoreOption;
   ariaLabel: string;
   className?: string;
-  onReady?: (chart: EChartsType) => void;
+  /** 不等待进入视口，立刻加载图表运行时（用于导出等按需触发场景）。 */
+  eager?: boolean;
+  onReady?: (chart: EChartsType | null) => void;
 }
 
-/** ECharts 的薄封装：按需引入、随容器 resize、卸载时 dispose，并导出 PNG。 */
-export default function EChart({ option, ariaLabel, className = '', onReady }: EChartProps) {
+/**
+ * ECharts 的薄封装：按需懒加载运行时、进入视口附近才初始化，
+ * 随容器 resize、卸载时 dispose。
+ */
+export default function EChart({
+  option,
+  ariaLabel,
+  className = '',
+  eager = false,
+  onReady,
+}: EChartProps) {
   const ref = useRef<HTMLDivElement>(null);
   const chartRef = useRef<EChartsType | null>(null);
+  const optionRef = useRef(option);
+  const onReadyRef = useRef(onReady);
+  const startRef = useRef<() => void>(() => {});
+  optionRef.current = option;
+  onReadyRef.current = onReady;
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const chart = echarts.init(el, undefined, { renderer: 'canvas' });
-    chartRef.current = chart;
-    chart.setOption(option);
-    onReady?.(chart);
-    const ro = new ResizeObserver(() => chart.resize());
-    ro.observe(el);
-    return () => {
-      ro.disconnect();
-      chart.dispose();
-      if (chartRef.current === chart) chartRef.current = null;
+    let cancelled = false;
+    let started = false;
+    let chart: EChartsType | null = null;
+    let ro: ResizeObserver | null = null;
+    let io: IntersectionObserver | null = null;
+
+    const start = () => {
+      if (started || cancelled) return;
+      started = true;
+      io?.disconnect();
+      io = null;
+      void loadRuntime()
+        .then((runtime) => {
+          if (cancelled || !el.isConnected) return;
+          chart = runtime.initChart(el);
+          chartRef.current = chart;
+          chart.setOption(optionRef.current);
+          onReadyRef.current?.(chart);
+          ro = new ResizeObserver(() => chart?.resize());
+          ro.observe(el);
+        })
+        .catch(() => {
+          // 图表运行时分包加载失败时保持占位容器，不影响页面其余内容。
+        });
     };
-    // 只在挂载时初始化；后续选项由下面的 effect 更新。
+    startRef.current = start;
+
+    if (typeof IntersectionObserver === 'undefined') {
+      start();
+    } else {
+      io = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) start();
+        },
+        { rootMargin: '120px 0px' },
+      );
+      io.observe(el);
+    }
+
+    return () => {
+      cancelled = true;
+      io?.disconnect();
+      ro?.disconnect();
+      if (chart) {
+        if (chartRef.current === chart) chartRef.current = null;
+        onReadyRef.current?.(null);
+        chart.dispose();
+      }
+      startRef.current = () => {};
+    };
+    // 只在挂载时初始化；后续选项 / eager 由下面的 effect 处理。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (eager) startRef.current();
+  }, [eager]);
 
   useEffect(() => {
     chartRef.current?.setOption(option, { notMerge: true });
   }, [option]);
 
   return <div ref={ref} className={`echart w-full ${className}`.trim()} role="img" aria-label={ariaLabel} />;
-}
-
-/** 从已经挂载的 EChart 容器中取 PNG data URL（用于「导出 PNG」）。 */
-export function chartToPngDataUrl(el: HTMLElement | null): string | null {
-  if (!el) return null;
-  const chart = echarts.getInstanceByDom(el);
-  if (!chart) return null;
-  const surface =
-    typeof document !== 'undefined'
-      ? getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#fbfcfd'
-      : '#fbfcfd';
-  return chart.getDataURL({
-    type: 'png',
-    pixelRatio: 2,
-    backgroundColor: surface,
-  });
 }

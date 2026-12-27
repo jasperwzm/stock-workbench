@@ -144,7 +144,7 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
             </p>
           </section>
 
-          <SentimentCharts client:load rows={sentimentRows} cutoff={manifest.dataCutoff} />
+          <SentimentCharts client:load cutoff={manifest.dataCutoff} />
         </>
       )
     }

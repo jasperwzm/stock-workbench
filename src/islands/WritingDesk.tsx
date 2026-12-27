@@ -32,7 +32,6 @@ import {
   type DraftState,
   type WritingForm,
 } from '../lib/writing';
-import { buildPreviewDocument } from '../lib/writing-preview';
 import { useTheme } from './useTheme';
 
 const LIST_PATHS: Record<FileKind, string> = {
@@ -250,7 +249,26 @@ export default function WritingDesk() {
   const saveNowRef = useRef<(reason: string, options?: { shaOverride?: string; keepalive?: boolean }) => Promise<void>>(
     async () => {},
   );
-  const previewDoc = core ? buildPreviewDocument(core.form.body, theme) : '';
+  const [previewDoc, setPreviewDoc] = useState('');
+  const previewBody = core?.form.body ?? '';
+  const previewVisible = Boolean(core) && (wide || pane === 'preview');
+  useEffect(() => {
+    if (!previewVisible) {
+      setPreviewDoc('');
+      return;
+    }
+    let cancelled = false;
+    void import('../lib/writing-preview')
+      .then(({ buildPreviewDocument }) => {
+        if (!cancelled) setPreviewDoc(buildPreviewDocument(previewBody, theme));
+      })
+      .catch(() => {
+        if (!cancelled) setPreviewDoc('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [previewBody, theme, previewVisible]);
   const dirty = core ? signatureOfForm(core.form) !== core.savedSig : false;
   const existsPathForDate =
     core && core.mode === 'new' && core.kind === 'review' && catalog

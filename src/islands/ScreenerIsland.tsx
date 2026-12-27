@@ -3,6 +3,8 @@ import type { ChangeEvent, FormEvent } from 'react';
 import type { EChartsCoreOption, EChartsType } from 'echarts/core';
 import EChart from './EChart';
 import { useTheme } from './useTheme';
+import shSnapshotUrl from '../../data/snapshots/screener/sh000001.json?url';
+import szSnapshotUrl from '../../data/snapshots/screener/sz399006.json?url';
 import { chartPalette, seriesColor, type ChartPalette } from '../lib/theme';
 import {
   INDEX_META,
@@ -85,7 +87,6 @@ import {
 } from '../lib/screener/export';
 
 interface Props {
-  snapshots: Record<IndexId, RawIndexSnapshot>;
   cutoff: string;
 }
 
@@ -256,8 +257,28 @@ function buildChartOption(
   };
 }
 
-export default function ScreenerIsland({ snapshots, cutoff }: Props) {
-  const datasets = useMemo(() => buildDatasets(snapshots), [snapshots]);
+export default function ScreenerIsland({ cutoff }: Props) {
+  const [snapshots, setSnapshots] = useState<Record<IndexId, RawIndexSnapshot> | null>(null);
+  const [dataError, setDataError] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const load = async (url: string): Promise<RawIndexSnapshot> => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return (await res.json()) as RawIndexSnapshot;
+    };
+    Promise.all([load(shSnapshotUrl), load(szSnapshotUrl)])
+      .then(([sh, sz]) => {
+        if (!cancelled) setSnapshots({ sh, sz });
+      })
+      .catch(() => {
+        if (!cancelled) setDataError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const datasets = useMemo(() => (snapshots ? buildDatasets(snapshots) : null), [snapshots]);
 
   const [state, setState] = useState<ScreenerState | null>(null);
   const [metaState, setMetaState] = useState<SyncMeta>(() => createSyncMeta());
@@ -267,6 +288,8 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
   const [storageOk, setStorageOk] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const chartRef = useRef<EChartsType | null>(null);
+  const [chartEager, setChartEager] = useState(false);
+  const pendingPngRef = useRef(false);
 
   const stateRef = useRef<ScreenerState | null>(null);
   const metaRef = useRef<SyncMeta>(createSyncMeta());
@@ -301,7 +324,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
   const palette = chartPalette(theme);
   const view = state ? getActiveView(state) : null;
   const result = useMemo<YearlyResult | null>(
-    () => (view ? evaluateView(view, datasets) : null),
+    () => (view && datasets ? evaluateView(view, datasets) : null),
     [view, datasets],
   );
   const chartOption = useMemo(
@@ -569,6 +592,14 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
     setRenameDraft(view?.title ?? '');
   }, [view?.id, view?.title]);
 
+  if (!snapshots || !datasets) {
+    return (
+      <div className="screener-loading" role={dataError ? 'alert' : 'status'}>
+        {dataError ? '指数数据快照加载失败，请检查网络后刷新重试。' : '正在加载指数数据…'}
+      </div>
+    );
+  }
+
   if (!state || !view || !result) {
     return (
       <div className="screener-loading" role="status">
@@ -757,18 +788,30 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
     setNotice({ kind: 'ok', text: '已导出当前视图的年度明细 CSV。' });
   };
 
-  const handlePng = () => {
-    if (!canExport || !chartRef.current) {
+  const exportPng = () => {
+    const chart = chartRef.current;
+    if (!chart) {
       setNotice({ kind: 'error', text: '图表还没准备好，稍后再试。' });
       return;
     }
-    const dataUrl = chartRef.current.getDataURL({
+    const dataUrl = chart.getDataURL({
       type: 'png',
       pixelRatio: 2,
       backgroundColor: palette.surface,
     });
     downloadDataUrl(dataUrl, `${safeFilename(view.title)}-年度图-${cutoff}.png`);
     setNotice({ kind: 'ok', text: '已导出当前图表 PNG。' });
+  };
+
+  const handlePng = () => {
+    if (!canExport) return;
+    if (!chartRef.current) {
+      pendingPngRef.current = true;
+      setChartEager(true);
+      setNotice({ kind: 'info', text: '图表正在加载，加载完成后会自动导出 PNG。' });
+      return;
+    }
+    exportPng();
   };
 
   const handleExportJson = () => {
@@ -1698,8 +1741,14 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
               option={chartOption}
               className="mt-[0.35rem] h-[360px] max-md:h-[290px]"
               ariaLabel={`年度满足天数折线图。${describeResultForAria(result)}`}
+              eager={chartEager}
               onReady={(chart) => {
                 chartRef.current = chart;
+                if (chart && pendingPngRef.current) {
+                  pendingPngRef.current = false;
+                  // 等图表初次渲染 / 入场动画完成后再取 canvas，避免导出半张图。
+                  window.setTimeout(exportPng, 450);
+                }
               }}
             />
             <p className="mt-[0.4rem] text-[0.72rem] leading-[1.7] text-faint">

@@ -1,18 +1,19 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import EChart from './EChart';
 import { useTheme } from './useTheme';
+import sentimentUrl from '../../data/snapshots/sentiment.json?url';
 import { chartPalette, type ChartPalette } from '../lib/theme';
 import {
   RANGE_OPTIONS,
   filterRowsByRange,
+  parseSentimentRows,
   rangeStartDate,
   type RangeKey,
   type SentimentRow,
 } from '../lib/sentiment';
 
 interface Props {
-  rows: SentimentRow[];
   cutoff: string;
 }
 
@@ -80,11 +81,36 @@ function lineSeries(name: string, data: number[], color: string) {
   };
 }
 
-export default function SentimentCharts({ rows, cutoff }: Props) {
+export default function SentimentCharts({ cutoff }: Props) {
   const [range, setRange] = useState<RangeKey>('1y');
+  const [rows, setRows] = useState<SentimentRow[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const theme = useTheme();
   const palette = chartPalette(theme);
-  const filtered = useMemo(() => filterRowsByRange(rows, range, cutoff), [rows, range, cutoff]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(sentimentUrl)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json() as Promise<{ rows: unknown[][] }>;
+      })
+      .then((payload) => {
+        if (cancelled) return;
+        setRows(parseSentimentRows(payload));
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filtered = useMemo(
+    () => (rows ? filterRowsByRange(rows, range, cutoff) : []),
+    [rows, range, cutoff],
+  );
 
   const dates = filtered.map((r) => r.date);
   const rangeLabel = RANGE_OPTIONS.find((o) => o.key === range)?.label ?? '近 1 年';
@@ -111,6 +137,19 @@ export default function SentimentCharts({ rows, cutoff }: Props) {
     }),
     [dates, filtered, rangeLabel, palette],
   );
+
+  if (!rows) {
+    return (
+      <div
+        className="mt-6 rounded-[2px] border border-line bg-surface px-4 py-6 text-[0.84rem] leading-[1.8] text-muted"
+        role={loadError ? 'alert' : 'status'}
+      >
+        {loadError
+          ? '情绪历史数据加载失败，请检查网络后刷新重试。'
+          : '正在加载情绪历史数据…'}
+      </div>
+    );
+  }
 
   return (
     <div className="mt-6 flex flex-col gap-[0.8rem]">
