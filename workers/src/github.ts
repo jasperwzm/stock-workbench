@@ -44,6 +44,20 @@ export function githubConfig(env: Env): GitHubConfig {
   };
 }
 
+/** 盘后 Cron 派发专用凭据：优先 GITHUB_DISPATCH_TOKEN（仅 Actions 写），未单独配置时退回 GITHUB_TOKEN。 */
+export function githubDispatchConfig(env: Env): GitHubConfig {
+  const token = env.GITHUB_DISPATCH_TOKEN || env.GITHUB_TOKEN;
+  if (!token || !env.GITHUB_OWNER || !env.GITHUB_REPO) {
+    throw new GitHubError(503, 'GitHub 工作流派发令牌或仓库信息尚未配置');
+  }
+  return {
+    owner: env.GITHUB_OWNER,
+    repo: env.GITHUB_REPO,
+    branch: env.GITHUB_BRANCH || 'main',
+    token,
+  };
+}
+
 export function utf8ToBase64(text: string): string {
   const bytes = new TextEncoder().encode(text);
   let binary = '';

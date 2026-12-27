@@ -12,6 +12,11 @@ workers_dev = true
 [observability]
 enabled = true
 
+# 2C-3：工作日盘后 16:30 / 18:30 Asia/Shanghai（UTC 08:30 / 10:30）触发 update-data.yml。
+# 是否为真实交易日由工作流里的行情时间戳探针判断，节假日正常跳过、不硬更新。
+[triggers]
+crons = ["30 8 * * 1-5", "30 10 * * 1-5"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "stock-workbench"

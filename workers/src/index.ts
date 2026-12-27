@@ -1,6 +1,7 @@
 import type { Env, ExecutionContext, ScheduledController } from './env';
 import { applyCors, ApiError, assertAllowedOrigin, errorResponse, fromError, json, preflight } from './http';
 import { cleanupSessions } from './auth';
+import { isDataCron, runDataCron } from './data-cron';
 import { handleLogin, handleLogout, handleMe } from './routes/auth';
 import { handleGetViews, handleSyncViews } from './routes/views';
 import {
@@ -60,7 +61,11 @@ export default {
   },
 
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    // 目前只有会话清理；2C 接入数据触发后按 controller.cron 分支。
-    ctx.waitUntil(cleanupSessions(env, controller.scheduledTime || Date.now()));
+    const now = controller.scheduledTime || Date.now();
+    ctx.waitUntil(cleanupSessions(env, now));
+    // 盘后数据 Cron 16:30 / 18:30（Asia/Shanghai）派发 GitHub Actions 更新工作流；其他 cron 只做会话清理。
+    if (isDataCron(controller.cron)) {
+      ctx.waitUntil(runDataCron(env, controller.cron, now));
+    }
   },
 };

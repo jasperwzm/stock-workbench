@@ -22,6 +22,13 @@ function json(data: unknown, status = 200): Response {
   });
 }
 
+interface FakeDispatch {
+  workflow: string;
+  ref: string;
+  inputs: Record<string, string>;
+  token: string;
+}
+
 export class FakeGitHub {
   readonly owner = 'jasperwzm';
   readonly repo = 'stock-workbench';
@@ -29,8 +36,10 @@ export class FakeGitHub {
   readonly files = new Map<string, FakeFile>();
   readonly commits: FakeCommit[] = [];
   readonly requests: Array<{ method: string; path: string }> = [];
+  readonly dispatches: FakeDispatch[] = [];
   private clock = Date.UTC(2026, 11, 26, 8, 0, 0);
   failNextPut: 'conflict' | 'server' | null = null;
+  failNextDispatch: 'server' | 'forbidden' | null = null;
 
   shaFor(text: string): string {
     return createHash('sha1').update(text).digest('hex');
@@ -178,6 +187,34 @@ export class FakeGitHub {
       // 预置文件（seed）没有写入 commits 数组，但仍像仓库文件一样有最后提交时间。
       const seeded = target ? this.files.get(target) : undefined;
       return json(seeded ? [{ commit: { committer: { date: seeded.updatedAt } } }] : []);
+    }
+
+    if (rest.startsWith('/actions/workflows/')) {
+      const match = /^\/actions\/workflows\/([^/]+)\/dispatches$/.exec(rest);
+      if (!match) return json({ message: 'not found' }, 404);
+      if (method !== 'POST') return json({ message: 'method not allowed' }, 405);
+      const headers = new Headers(init.headers);
+      const auth = headers.get('authorization') ?? '';
+      if (auth !== 'Bearer test-token' && auth !== 'Bearer test-dispatch-token') {
+        return json({ message: 'bad credentials' }, 401);
+      }
+      if (this.failNextDispatch) {
+        const mode = this.failNextDispatch;
+        this.failNextDispatch = null;
+        return json({ message: mode === 'forbidden' ? 'forbidden' : 'boom' }, mode === 'forbidden' ? 403 : 500);
+      }
+      const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+      const inputs =
+        body.inputs && typeof body.inputs === 'object' && !Array.isArray(body.inputs)
+          ? (body.inputs as Record<string, string>)
+          : {};
+      this.dispatches.push({
+        workflow: decodeURIComponent(match[1]),
+        ref: String(body.ref ?? ''),
+        inputs,
+        token: auth.replace(/^Bearer\s+/i, ''),
+      });
+      return new Response(null, { status: 204 });
     }
 
     return json({ message: 'not found', rest }, 404);
