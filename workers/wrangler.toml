@@ -20,7 +20,7 @@ crons = ["30 8 * * 1-5", "30 10 * * 1-5"]
 [[d1_databases]]
 binding = "DB"
 database_name = "stock-workbench"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "deb66bae-fcd5-4976-aede-63a85f292979"
 migrations_dir = "migrations"
 
 # 2D-1：备份对象（content / D1 导出 / 月全量包 / status/latest.json）存 R2。
