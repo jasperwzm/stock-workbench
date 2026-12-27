@@ -55,8 +55,8 @@ stock-workbench/
 - 仓库公开：**任何密钥、交易记录、持仓等敏感数据都不进仓库**，只放 GitHub Actions Secrets / Cloudflare Worker Secrets / 后端存储。
 - 内容为普通 Markdown；`content/` 是真源，每次保存即一次 Git 提交。
 - 成本：托管只用免费额度（0 元，不买域名、不租服务器）；四期 LLM 为自备 Key 按量付费。
-- 视觉：墨黑 + 暖金，默认浅色并支持右上角白天 / 黑夜切换（偏好存本机，未选择时跟随系统）；只有「涨 / 跌」数据语义允许红绿，其他任何地方不用绿色系。
-- 样式：全站用 Tailwind CSS 4 工具类（`src/styles/tailwind.css` 引 theme + preflight + utilities 三层；`@theme` 令牌指回 `src/styles/global.css` 的 `:root` 变量；`@source` 限定只扫 `src/{pages,components,layouts,islands}`；末尾 `@layer base` 是 preflight 补偿）。`global.css` 只保留 `:root` 令牌、`@layer base` 基础规则、`.btn`/`.tag` 组件类（`@layer components`）和 `.prose` 正文排版。常用工具类：`wrap`、`bg-gold`、`text-ink-soft`、`rounded-card`/`rounded-pill`、`shadow-card`、`max-w-page`、`max-tab:`/`max-desk:`/`max-md:` 断点。e2e 依赖的语义类名（`.panel-card`、`.view-tab` 等）作为测试 marker 保留在元素上。
+- 视觉：冷灰纸底 + 黑白灰单色（主色 `--accent`），默认浅色并支持右上角白天 / 黑夜切换（偏好存本机，未选择时跟随系统）；只有「涨 / 跌」数据语义允许红绿，其他任何地方不用绿色系，也不再使用暖金 / 金色系。
+- 样式：全站用 Tailwind CSS 4 工具类（`src/styles/tailwind.css` 引 theme + preflight + utilities 三层；`@theme` 令牌指回 `src/styles/global.css` 的 `:root` 变量；`@source` 限定只扫 `src/{pages,components,layouts,islands}`；末尾 `@layer base` 是 preflight 补偿）。`global.css` 只保留 `:root` 令牌、`@layer base` 基础规则、`.btn`/`.tag` 组件类（`@layer components`）和 `.prose` 正文排版。常用工具类：`wrap`、`bg-surface`、`text-ink-soft`、`bg-accent`、`rounded-card`、`max-w-page`、`max-tab:`/`max-desk:`/`max-md:` 断点。e2e 依赖的语义类名（`.panel-card`、`.view-tab` 等）作为测试 marker 保留在元素上。
 
 ## 首次上线（一次性）
 
@@ -88,4 +88,4 @@ python3 -m unittest discover -s tests/python  # 数据源 / 备份 / 恢复离�
 - 一期数据为手工快照，重跑 `scripts/snapshots/build_snapshots.py --source <日线目录>` 后再构建；
 - 内容放在 `content/`（目录与 frontmatter 约定见阶段一需求分析第六节）；改完 push，Actions 自动发布。
 - 写作列表现有内容均为**示例**，上线前可直接替换。
-- 一期只做浅色；绿色只用于「涨 / 跌」数据语义（红涨绿跌），其余用墨黑 + 暖金。
+- 一期只做浅色；绿色只用于「涨 / 跌」数据语义（红涨绿跌），其余用冷灰纸底 + 黑白灰单色。

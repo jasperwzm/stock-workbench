@@ -114,18 +114,20 @@ export default function SentimentCharts({ rows, cutoff }: Props) {
 
   return (
     <div className="mt-6 flex flex-col gap-[0.8rem]">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-[0.6rem] rounded-[14px] border border-line-soft bg-surface/60 px-[0.85rem] py-[0.7rem]">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-[0.6rem] border border-line bg-surface px-4 py-3">
         <div>
           <p className="text-[0.84rem] font-semibold">时间范围 · 两张图共用</p>
           <p className="sentiment-range__hint text-[0.72rem] text-muted">截至 {cutoff} · {windowHint} · {filtered.length} 个交易日</p>
         </div>
-        <div className="inline-flex rounded-pill border border-line bg-surface p-[3px]" role="group" aria-label="时间范围">
+        <div className="inline-flex flex-wrap border border-line bg-surface" role="group" aria-label="时间范围">
           {RANGE_OPTIONS.map((o) => (
             <button
               key={o.key}
               type="button"
-              className={`min-h-9 cursor-pointer rounded-pill border-0 px-[0.85rem] py-[0.3rem] text-[0.8rem] ${
-                range === o.key ? 'bg-inverse text-on-inverse' : 'bg-transparent text-ink-soft'
+              className={`min-h-9 cursor-pointer border border-transparent border-t-2 px-[0.85rem] py-[0.3rem] text-[0.8rem] ${
+                range === o.key
+                  ? 'border-ink border-t-ink bg-surface-accent font-semibold text-accent-strong'
+                  : 'bg-transparent text-ink-soft hover:text-accent-strong'
               }`}
               aria-pressed={range === o.key}
               onClick={() => setRange(o.key)}
@@ -136,10 +138,10 @@ export default function SentimentCharts({ rows, cutoff }: Props) {
         </div>
       </div>
 
-      <section className="rounded-[16px] border border-line-soft bg-surface/60 px-4 pt-[0.95rem] pb-[0.4rem]" aria-labelledby="chart-updown-title">
-        <header className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.25rem]">
-          <h3 id="chart-updown-title" className="text-[1.05rem]">涨跌家数 · 每日历史曲线</h3>
-          <p className="text-[0.73rem] text-muted">上涨家数 vs 下跌家数</p>
+      <section className="border border-line bg-surface px-4 pt-3 pb-2" aria-labelledby="chart-updown-title">
+        <header className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.25rem] border-b border-line-soft pb-2">
+          <h3 id="chart-updown-title" className="text-[1.05rem] font-semibold">涨跌家数 · 每日历史曲线</h3>
+          <p className="text-[0.73rem] text-muted">上涨家数 / 下跌家数</p>
         </header>
         <EChart
           option={upDownOption}
@@ -148,10 +150,10 @@ export default function SentimentCharts({ rows, cutoff }: Props) {
         />
       </section>
 
-      <section className="rounded-[16px] border border-line-soft bg-surface/60 px-4 pt-[0.95rem] pb-[0.4rem]" aria-labelledby="chart-limit-title">
-        <header className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.25rem]">
-          <h3 id="chart-limit-title" className="text-[1.05rem]">涨跌停家数 · 每日历史曲线</h3>
-          <p className="text-[0.73rem] text-muted">涨停家数 vs 跌停家数</p>
+      <section className="border border-line bg-surface px-4 pt-3 pb-2" aria-labelledby="chart-limit-title">
+        <header className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.25rem] border-b border-line-soft pb-2">
+          <h3 id="chart-limit-title" className="text-[1.05rem] font-semibold">涨跌停家数 · 每日历史曲线</h3>
+          <p className="text-[0.73rem] text-muted">涨停家数 / 跌停家数</p>
         </header>
         <EChart
           option={limitOption}

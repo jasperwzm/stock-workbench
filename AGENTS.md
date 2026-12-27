@@ -52,14 +52,14 @@ API（/api/*）        workers/src/routes/        auth / content 等路由
 - **Worker**：入口 `workers/src/index.ts`；响应统一走 `http.ts` 的 `json` / `ApiError` / CORS 工具，错误形状 `{ ok:false, error:{ code, message } }`。写接口先 `requireSession`，内容写入沿用 `operationId` 幂等（重试用同一 id，新编辑换新 id）。服务端不信任客户端给的文件路径，用 `src/lib/content-rules.ts` 重算。
 - **数据库**：迁移只追加文件（如 `0003_*.sql`），不要改已应用的旧迁移。D1 只放会话、幂等记录、视图等小数据；R2 按技术方案放备份/大文件。真实密钥不进仓库、不进前端打包结果。
 - **发布**：push `main` → GitHub Actions 跑 check/test/build → GitHub Pages。`workers/` 的改动不会随 push 上线，要手动 `pnpm worker:deploy`（先 dry-run）。
-- **样式**：Tailwind CSS 4，通过 Vite 插件接入，优先用语义工具类（`bg-paper`、`text-ink-soft`、`bg-gold` 等）。`src/styles/tailwind.css` 的 `@source` 只扫 `pages/components/layouts/islands`，新目录要补；类名必须是静态完整字符串，不能 `bg-${x}`。令牌在 `global.css` 的 `:root` + `tailwind.css` 的 `@theme`，不要复制色值或再加页面级选择器。
+- **样式**：Tailwind CSS 4，通过 Vite 插件接入，优先用语义工具类（`bg-surface`、`text-ink-soft`、`bg-accent` 等）。`src/styles/tailwind.css` 的 `@source` 只扫 `pages/components/layouts/islands`，新目录要补；类名必须是静态完整字符串，不能 `bg-${x}`。令牌在 `global.css` 的 `:root` + `tailwind.css` 的 `@theme`，不要复制色值或再加页面级选择器。
 - **站内 URL**：一律过 `withBase()`（`src/lib/path.ts`），不要硬编码 `/xxx`。`astro.config.mjs` 是 `base: '/stock-workbench/'`、`trailingSlash: 'always'`。导航唯一来源是 `src/lib/navigation.ts`。
 
 ## 不可违反的约定
 
 - **仓库公开**：密钥、口令、Token、真实交易记录、持仓等敏感数据不进仓库；只放 GitHub Actions Secrets / Worker Secrets / 本地 `workers/.dev.vars`（已 gitignore）。
 - **技术栈已定**：Astro 7 + React 19 岛 + Tailwind 4 + ECharts 6（本地打包，不走 CDN）；后端 Cloudflare Workers + D1 + R2。未经用户同意不换栈、不引入大依赖。
-- **视觉**：浅色、墨黑 + 暖金；绿色只用于涨/跌语义（红涨绿跌），其他地方不用绿色。保留 E2E 依赖的语义类名（`.panel-card`、`.view-tab` 等）。
+- **视觉**：浅色、冷灰纸底 + 黑白灰单色（主色 `--accent`，不再使用暖金 / 金色系）；绿色只用于涨/跌语义（红涨绿跌），其他地方不用绿色。保留 E2E 依赖的语义类名（`.panel-card`、`.view-tab` 等）。
 - **响应式与可达性**：无横向溢出、焦点可见、触控目标够大；手机 / 平板 / 桌面都要能操作。
 - **产品语境**：自用投研工作台，不是获客站；不要加营销式废话、假数据或夸大表述。用户可见文案和文档用中文。
 - **生成物别手改**：`dist/`、`.astro/`、`dist-worker/`、`node_modules/` 都不入库。

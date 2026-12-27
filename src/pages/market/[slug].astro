@@ -22,30 +22,36 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
 ---
 
 <BaseLayout title={panel.name} description={`${panel.name} · ${panel.tagline}`}>
-  <article class="wrap pt-8">
+  <article class="wrap pt-8 max-md:pt-5">
     <Breadcrumbs items={[{ label: '市场环境', href: '/market/' }, { label: panel.name }]} />
     <PageIntro eyebrow={`市场环境 · 面板 ${String(panel.order).padStart(2, '0')} / 09`} title={panel.name} lead={panel.tagline}>
       <div class="mt-[0.9rem] flex flex-wrap items-center gap-x-[0.9rem] gap-y-[0.55rem]">
         <span class:list={['tag', panel.status === 'live' ? 'tag--live' : 'tag--placeholder']}>
           {panel.statusLabel}
         </span>
-        <span class="text-[0.76rem] tabular-nums text-muted">数据截止 {panel.cutoff}</span>
+        <span class="text-[0.76rem] tabular-nums text-muted">
+          数据截止 <span class="font-mono">{panel.cutoff}</span>
+        </span>
       </div>
     </PageIntro>
 
-    <section class="mx-0 mt-[1.2rem] mb-[2.6rem]" aria-labelledby="reading-title">
-      <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem]">
-        <h2 id="reading-title" class="text-[1.45rem]">指标与读法</h2>
-        <p class="text-[0.85rem] text-muted">这个面板看什么</p>
+    <section class="mt-[1.2rem] mb-[2.6rem]" aria-labelledby="reading-title">
+      <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
+        <h2 id="reading-title" class="text-[1.35rem]">指标与读法</h2>
+        <p class="text-[0.82rem] text-muted">这个面板看什么</p>
       </div>
-      <p class="max-w-[72ch] text-[1.05rem] leading-[1.9] text-ink-soft max-md:text-[1rem] max-md:leading-[1.85]">{panel.intro}</p>
-      <ol class="mt-[1.3rem] grid list-none grid-cols-[repeat(auto-fit,minmax(230px,1fr))] gap-[0.7rem] p-0 max-md:grid-cols-1">
+      <p class="max-w-[72ch] text-[1rem] leading-[1.9] text-ink-soft max-md:text-[0.95rem] max-md:leading-[1.85]">{panel.intro}</p>
+      <ol class="mt-[1.2rem] grid list-none grid-cols-[repeat(auto-fit,minmax(230px,1fr))] gap-0 border-t border-line p-0 max-md:grid-cols-1">
         {
           panel.readings.map((reading, i) => (
-            <li class="rounded-[14px] border border-line-soft bg-surface/60 px-[1.1rem] py-[1.05rem]">
-              <span class="font-mono text-[0.68rem] text-gold" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-              <h3 class="mt-[0.35rem] mb-[0.3rem] text-[1.08rem]">{reading.title}</h3>
-              <p class="text-[0.84rem] leading-[1.85] text-ink-soft">{reading.text}</p>
+            <li class="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-2 border-b border-line-soft py-[0.9rem] pr-4 max-md:pr-0">
+              <span class="pt-[0.3rem] font-mono text-[0.7rem] tabular-nums text-accent-strong" aria-hidden="true">
+                {String(i + 1).padStart(2, '0')}
+              </span>
+              <div>
+                <h3 class="mb-[0.3rem] text-[1.02rem] font-semibold">{reading.title}</h3>
+                <p class="text-[0.84rem] leading-[1.85] text-ink-soft">{reading.text}</p>
+              </div>
             </li>
           ))
         }
@@ -55,15 +61,19 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
     {
       panel.slug === 'fear-greed' && (
         <section class="mt-[2.3rem]" aria-labelledby="fear-live-title">
-          <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem]">
-            <h2 id="fear-live-title" class="text-[1.45rem]">最新读数</h2>
-            <p class="text-[0.85rem] text-muted">只做最新值快照</p>
+          <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
+            <h2 id="fear-live-title" class="text-[1.35rem]">最新读数</h2>
+            <p class="text-[0.82rem] text-muted">只做最新值快照</p>
           </div>
-          <div class="grid grid-cols-[290px_minmax(0,1fr)] items-center gap-8 rounded-[20px] border border-line bg-surface px-[1.8rem] py-[1.7rem] shadow-card max-md:grid-cols-1 max-md:gap-4 max-md:p-[1.15rem]">
+          <div class="grid grid-cols-[290px_minmax(0,1fr)] items-center gap-8 border border-line bg-surface px-6 py-5 max-md:grid-cols-1 max-md:gap-5 max-md:px-4 max-md:py-4">
             <div>
-              <p class="text-[0.72rem] leading-[1.5] font-bold tracking-[0.16em] text-gold-strong uppercase">A 股 · 上证宏观恐贪</p>
-              <p class="mt-[0.25rem] mb-[0.4rem] font-serif text-[clamp(4rem,9vw,6.3rem)] leading-none tabular-nums max-md:text-[4.6rem]">{fearGreed.value}<span class="ml-[0.25em] text-[0.23em] tracking-[0.02em] text-muted">/ 100</span></p>
-              <p class="inline-flex rounded-pill border border-gold-line bg-gold-soft px-[0.75rem] py-[0.14rem] text-[0.88rem] font-bold text-gold-strong">{fearGreed.status}</p>
+              <p class="text-[0.76rem] leading-[1.5] font-semibold tracking-[0.02em] text-accent-strong">A 股 · 上证宏观恐贪</p>
+              <p class="mt-[0.35rem] mb-[0.5rem] font-mono text-[clamp(3.6rem,8vw,5.2rem)] leading-none tabular-nums max-md:text-[3.8rem]">
+                {fearGreed.value}<span class="ml-[0.2em] text-[0.2em] tracking-[0.02em] text-muted">/ 100</span>
+              </p>
+              <p class="inline-flex items-center border border-ink bg-accent-soft px-[0.55rem] py-[0.1rem] text-[0.82rem] font-semibold text-accent-strong">
+                {fearGreed.status}
+              </p>
               <p class="mt-[0.65rem] font-mono text-[0.74rem] text-muted">
                 <time datetime={fearGreed.date}>{fearGreed.date}</time> · {fearGreed.scope}
               </p>
@@ -74,9 +84,17 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
                 role="img"
                 aria-label={`恐贪指数 ${fearGreed.value}，状态：${fearGreed.status}，数据日期 ${fearGreed.date}`}
               >
-                <div class="relative h-[18px] rounded-pill bg-[linear-gradient(90deg,var(--gauge-from)_0%,var(--gauge-mid)_55%,var(--gauge-to)_100%)]"><span class="absolute top-1/2 block h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-ink bg-surface shadow-[var(--gauge-shadow)]" style={`left:${value}%`}></span></div>
-                <div class="mt-2 flex justify-between text-[0.68rem] text-muted" aria-hidden="true">
-                  <span>0 · 恐惧</span><span>50</span><span>贪婪 · 100</span>
+                <div class="relative h-[18px] border border-line bg-surface-soft">
+                  <div class:list={['h-full', value < 50 ? 'bg-down' : 'bg-up']} style={`width:${value}%`}></div>
+                  <span
+                    class="absolute top-0 bottom-0 w-[2px] -translate-x-1/2 bg-ink"
+                    style={`left:${value}%`}></span>
+                </div>
+                <div class="mt-[0.35rem] flex justify-between" aria-hidden="true">
+                  {Array.from({ length: 11 }).map(() => <span class="h-[5px] w-px bg-line"></span>)}
+                </div>
+                <div class="mt-1 flex justify-between font-mono text-[0.68rem] text-muted" aria-hidden="true">
+                  <span class="text-down">0 · 恐惧</span><span>50</span><span class="text-up">贪婪 · 100</span>
                 </div>
               </div>
               <p class="mt-[0.7rem] text-[0.78rem] leading-[1.8] text-ink-soft">数值越高越贪婪，越低越恐惧。一期只看最新值，没有历史曲线。</p>
@@ -91,34 +109,34 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
       panel.slug === 'sentiment' && latest && (
         <>
           <section class="mt-[2.3rem]" aria-labelledby="sentiment-snapshot-title">
-            <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem]">
-              <h2 id="sentiment-snapshot-title" class="text-[1.45rem]">最新交易日快照</h2>
-              <p class="text-[0.85rem] text-muted">{latest.date} · 沪深 A 股全市场</p>
+            <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
+              <h2 id="sentiment-snapshot-title" class="text-[1.35rem]">最新交易日快照</h2>
+              <p class="font-mono text-[0.78rem] text-muted">{latest.date} · 沪深 A 股全市场</p>
             </div>
-            <dl class="snapshot-grid m-0 grid grid-cols-3 gap-[0.65rem] max-md:grid-cols-2">
-              <div class="snapshot-card rounded-[14px] border border-up-line bg-up-bg px-4 py-[0.9rem]">
+            <dl class="snapshot-grid m-0 grid grid-cols-3 gap-px border border-line bg-line max-md:grid-cols-2">
+              <div class="snapshot-card border-l-2 border-l-up bg-up-bg px-4 py-[0.9rem]">
                 <dt class="text-[0.74rem] text-muted">上涨家数</dt>
-                <dd class="mt-[0.2rem] font-serif text-[1.95rem] leading-[1.35] text-up tabular-nums max-md:text-[1.7rem]">{fmtCount(latest.up)}</dd>
+                <dd class="mt-[0.2rem] font-mono text-[1.95rem] leading-[1.25] tabular-nums text-up max-md:text-[1.6rem]">{fmtCount(latest.up)}</dd>
               </div>
-              <div class="snapshot-card rounded-[14px] border border-down-line bg-down-bg px-4 py-[0.9rem]">
+              <div class="snapshot-card border-l-2 border-l-down bg-down-bg px-4 py-[0.9rem]">
                 <dt class="text-[0.74rem] text-muted">下跌家数</dt>
-                <dd class="mt-[0.2rem] font-serif text-[1.95rem] leading-[1.35] text-down tabular-nums max-md:text-[1.7rem]">{fmtCount(latest.down)}</dd>
+                <dd class="mt-[0.2rem] font-mono text-[1.95rem] leading-[1.25] tabular-nums text-down max-md:text-[1.6rem]">{fmtCount(latest.down)}</dd>
               </div>
-              <div class="snapshot-card rounded-[14px] border border-line-soft bg-surface px-4 py-[0.9rem]">
+              <div class="snapshot-card border-l-2 border-l-line-soft bg-surface px-4 py-[0.9rem]">
                 <dt class="text-[0.74rem] text-muted">平盘家数</dt>
-                <dd class="mt-[0.2rem] font-serif text-[1.95rem] leading-[1.35] tabular-nums max-md:text-[1.7rem]">{fmtCount(latest.flat)}</dd>
+                <dd class="mt-[0.2rem] font-mono text-[1.95rem] leading-[1.25] tabular-nums max-md:text-[1.6rem]">{fmtCount(latest.flat)}</dd>
               </div>
-              <div class="snapshot-card rounded-[14px] border border-up-line bg-up-bg px-4 py-[0.9rem]">
+              <div class="snapshot-card border-l-2 border-l-up bg-up-bg px-4 py-[0.9rem]">
                 <dt class="text-[0.74rem] text-muted">涨停家数</dt>
-                <dd class="mt-[0.2rem] font-serif text-[1.95rem] leading-[1.35] text-up tabular-nums max-md:text-[1.7rem]">{fmtCount(latest.limitUp)}</dd>
+                <dd class="mt-[0.2rem] font-mono text-[1.95rem] leading-[1.25] tabular-nums text-up max-md:text-[1.6rem]">{fmtCount(latest.limitUp)}</dd>
               </div>
-              <div class="snapshot-card rounded-[14px] border border-down-line bg-down-bg px-4 py-[0.9rem]">
+              <div class="snapshot-card border-l-2 border-l-down bg-down-bg px-4 py-[0.9rem]">
                 <dt class="text-[0.74rem] text-muted">跌停家数</dt>
-                <dd class="mt-[0.2rem] font-serif text-[1.95rem] leading-[1.35] text-down tabular-nums max-md:text-[1.7rem]">{fmtCount(latest.limitDown)}</dd>
+                <dd class="mt-[0.2rem] font-mono text-[1.95rem] leading-[1.25] tabular-nums text-down max-md:text-[1.6rem]">{fmtCount(latest.limitDown)}</dd>
               </div>
-              <div class="snapshot-card rounded-[14px] border border-line-soft bg-surface px-4 py-[0.9rem]">
+              <div class="snapshot-card border-l-2 border-l-line-soft bg-surface px-4 py-[0.9rem]">
                 <dt class="text-[0.74rem] text-muted">涨跌停比（涨停 : 跌停）</dt>
-                <dd class="mt-[0.2rem] font-serif text-[1.5rem] leading-[1.35] tabular-nums max-md:text-[1.3rem]">{limitRatioLabel(latest.limitUp, latest.limitDown)}</dd>
+                <dd class="mt-[0.2rem] font-mono text-[1.5rem] leading-[1.35] tabular-nums max-md:text-[1.25rem]">{limitRatioLabel(latest.limitUp, latest.limitDown)}</dd>
               </div>
             </dl>
             <p class="mt-[0.9rem] text-[0.74rem] leading-[1.75] text-faint">
@@ -135,27 +153,26 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
       panel.status === 'placeholder' && (
         <>
           <section class="mt-[2.3rem]" aria-labelledby="placeholder-title">
-            <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem]">
-              <h2 id="placeholder-title" class="text-[1.45rem]">数据区</h2>
-              <p class="text-[0.85rem] text-muted">说明占位</p>
+            <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
+              <h2 id="placeholder-title" class="text-[1.35rem]">数据区</h2>
+              <p class="text-[0.82rem] text-muted">说明占位</p>
             </div>
-            <div class="placeholder-box flex flex-col items-center gap-2 rounded-[18px] border border-dashed border-gold-line bg-surface px-4 py-[2.3rem] text-center">
-              <p class="text-[1.5rem] text-gold-line" aria-hidden="true">◇</p>
-              <p class="font-serif text-[1.25rem]">口径待定，暂未接入</p>
+            <div class="placeholder-box flex flex-col items-center gap-2 border border-dashed border-ink bg-surface px-4 py-[2.3rem] text-center">
+              <p class="font-sans text-[1.2rem] font-semibold">口径待定，暂未接入</p>
               <p class="max-w-[45ch] text-[0.82rem] leading-[1.8] text-muted">这个面板还没有上真实数据。下面先写清楚准备看什么、计划放哪些指标 / 图表。</p>
             </div>
           </section>
 
           <section class="mt-[2.2rem]" aria-labelledby="plan-title">
-            <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem]">
-              <h2 id="plan-title" class="text-[1.45rem]">计划放的指标 / 图表</h2>
-              <p class="text-[0.85rem] text-muted">口径待定</p>
+            <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
+              <h2 id="plan-title" class="text-[1.35rem]">计划放的指标 / 图表</h2>
+              <p class="text-[0.82rem] text-muted">口径待定</p>
             </div>
-            <div class="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-[0.7rem]">
+            <div class="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-[0.7rem] max-md:grid-cols-1">
               {
                 panel.plans.map((plan) => (
-                  <section class="rounded-[14px] border border-line-soft bg-surface-soft px-[1.15rem] py-[1.05rem]">
-                    <h3 class="mb-[0.45rem] text-[1.06rem]">{plan.title}</h3>
+                  <section class="border border-line border-t-2 border-t-line-soft bg-surface px-[1.15rem] py-[1.05rem]">
+                    <h3 class="mb-[0.45rem] text-[1.02rem] font-semibold">{plan.title}</h3>
                     <ul class="my-0 pl-[1.15em] text-[0.83rem] leading-[1.85] text-ink-soft [&>li+li]:mt-[0.22rem]">
                       {plan.items.map((item) => <li>{item}</li>)}
                     </ul>

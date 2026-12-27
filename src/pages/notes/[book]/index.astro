@@ -28,23 +28,22 @@ const { book } = Astro.props;
       </a>
     </PageIntro>
 
-    <ol class="grid list-none gap-[0.45rem] p-0">
+    <ol class="list-none border-t border-line p-0">
       {
         book.entries.map((entry, i) => (
-          <li>
+          <li class="border-b border-line-soft">
             <a
-              class="chapter-card flex min-h-14 items-center gap-[0.8rem] rounded-chip border border-line bg-surface px-4 py-[0.75rem] no-underline hover:border-gold-line hover:bg-surface-gold hover:text-ink"
+              class="chapter-card group flex min-h-14 items-center gap-[0.8rem] px-1 py-[0.8rem] no-underline transition-colors hover:bg-surface hover:text-ink"
               href={entry.href}
             >
-              <span class="font-mono text-[0.72rem] text-gold" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-              <span class="flex-[1_1_auto] font-serif text-[1.1rem]">{entry.title}</span>
-              <span class="text-gold-line" aria-hidden="true">→</span>
+              <span class="font-mono text-[0.72rem] tabular-nums text-accent-strong" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <span class="min-w-0 flex-[1_1_auto] font-sans text-[1.08rem] leading-snug font-semibold">{entry.title}</span>
             </a>
           </li>
         ))
       }
     </ol>
 
-    <p class="mt-8"><a class="btn btn--ghost" href={withBase('/notes/')}>← 返回书列表</a></p>
+    <p class="mt-8"><a class="btn btn--ghost" href={withBase('/notes/')}>返回书列表</a></p>
   </div>
 </BaseLayout>

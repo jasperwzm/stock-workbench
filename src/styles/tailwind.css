@@ -33,17 +33,17 @@
   --color-paper-deep: var(--bg-deep);
   --color-surface: var(--surface);
   --color-surface-soft: var(--surface-soft);
-  --color-surface-gold: var(--surface-gold);
+  --color-surface-accent: var(--surface-accent);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-muted: var(--muted);
   --color-faint: var(--faint);
   --color-line: var(--line);
   --color-line-soft: var(--line-soft);
-  --color-gold: var(--gold);
-  --color-gold-strong: var(--gold-strong);
-  --color-gold-soft: var(--gold-soft);
-  --color-gold-line: var(--gold-line);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
   --color-up: var(--up);
   --color-down: var(--down);
   --color-up-bg: var(--up-bg);
@@ -59,15 +59,18 @@
   --color-danger-strong: var(--danger-strong);
   --color-danger-line: var(--danger-line);
   --color-danger-border: var(--danger-border);
-  --color-surface-gold-hover: var(--surface-gold-hover);
+  --color-surface-accent-hover: var(--surface-accent-hover);
   --color-notice: var(--notice-bg);
   --color-overlay: var(--overlay);
 
-  /* ---------- 圆角 / 阴影（避开 Tailwind 内置的 --radius-sm / --shadow） ---------- */
+  /* ---------- 圆角 / 阴影（避开 Tailwind 内置的 --radius-sm / --shadow） ----------
+     方向：账簿目录 + 记录仪读数。常规面板与控件都是硬朗 2px 圆角、1px 边框、无阴影；
+     只有下拉、抽屉与弹窗使用一张浮层阴影 --shadow-float。 */
   --radius-card: var(--radius);
   --radius-chip: var(--radius-sm);
-  --radius-pill: 999px;
-  --shadow-card: var(--shadow);
+  --radius-pill: 2px;
+  --shadow-card: none;
+  --shadow-float: var(--shadow-float);
 
   /* ---------- 版心宽度 ---------- */
   --container-page: var(--maxw);

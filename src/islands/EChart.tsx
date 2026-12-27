@@ -56,8 +56,8 @@ export function chartToPngDataUrl(el: HTMLElement | null): string | null {
   if (!chart) return null;
   const surface =
     typeof document !== 'undefined'
-      ? getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#fffdf8'
-      : '#fffdf8';
+      ? getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#fbfcfd'
+      : '#fbfcfd';
   return chart.getDataURL({
     type: 'png',
     pixelRatio: 2,

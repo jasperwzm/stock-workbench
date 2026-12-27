@@ -13,9 +13,9 @@ const headingId = `data-notes-${idSuffix}`;
 ---
 
 <section class="mt-[2.6rem] border-t border-line pt-[1.6rem]" aria-labelledby={headingId}>
-  <div>
-    <p class="text-[0.72rem] leading-[1.5] font-bold tracking-[0.16em] text-gold-strong uppercase">口径与来源</p>
-    <h2 id={headingId} class="text-[1.45rem]">数据说明</h2>
+  <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+    <h2 id={headingId} class="text-[1.35rem]">数据说明</h2>
+    <p class="text-[0.74rem] leading-[1.5] font-semibold tracking-[0.02em] text-accent-strong">口径与来源</p>
   </div>
   <ul class="mt-[0.8rem] pl-[1.15em] text-[0.85rem] leading-[1.85] text-ink-soft">
     {methods.map((m) => <li>{m}</li>)}
@@ -25,22 +25,22 @@ const headingId = `data-notes-${idSuffix}`;
       {scopeNotes.map((note) => <li>{note}</li>)}
     </ul>
   )}
-  <dl class="data-freshness mt-[1.1rem] grid grid-cols-3 gap-[0.65rem] max-md:grid-cols-1">
-    <div class="rounded-xl border border-line-soft bg-surface/65 px-[0.95rem] py-[0.8rem]">
-      <dt class="text-[0.68rem] tracking-[0.04em] text-muted">数据来源</dt>
-      <dd class="mt-1 text-[0.78rem] leading-[1.7] wrap-anywhere">
+  <dl class="data-freshness mt-[1.1rem] grid grid-cols-3 divide-x divide-line-soft border border-line bg-surface max-md:grid-cols-1 max-md:divide-x-0 max-md:divide-y">
+    <div class="px-[0.95rem] py-[0.8rem]">
+      <dt class="text-[0.68rem] text-muted">数据来源</dt>
+      <dd class="mt-1 font-mono text-[0.76rem] leading-[1.7] wrap-anywhere">
         {source}
         {sourceUrl && (
-          <a class="ml-[0.4rem] inline-block text-[0.72rem] text-gold-strong" href={sourceUrl} target="_blank" rel="noopener noreferrer">查看来源 ↗</a>
+          <a class="ml-[0.4rem] inline-block font-sans text-[0.72rem] text-accent-strong" href={sourceUrl} target="_blank" rel="noopener noreferrer">查看来源</a>
         )}
       </dd>
     </div>
-    <div class="rounded-xl border border-line-soft bg-surface/65 px-[0.95rem] py-[0.8rem]">
-      <dt class="text-[0.68rem] tracking-[0.04em] text-muted">数据截止 / 更新时间</dt>
-      <dd class="mt-1 text-[0.78rem] leading-[1.7] wrap-anywhere">{cutoff === '—' ? '尚未接入' : cutoff}</dd>
+    <div class="px-[0.95rem] py-[0.8rem]">
+      <dt class="text-[0.68rem] text-muted">数据截止 / 更新时间</dt>
+      <dd class="mt-1 font-mono text-[0.76rem] leading-[1.7] wrap-anywhere">{cutoff === '—' ? '尚未接入' : cutoff}</dd>
     </div>
-    <div class="rounded-xl border border-line-soft bg-surface/65 px-[0.95rem] py-[0.8rem]">
-      <dt class="text-[0.68rem] tracking-[0.04em] text-muted">更新方式</dt>
+    <div class="px-[0.95rem] py-[0.8rem]">
+      <dt class="text-[0.68rem] text-muted">更新方式</dt>
       <dd class="mt-1 text-[0.78rem] leading-[1.7] wrap-anywhere">一期 · 手工快照</dd>
     </div>
   </dl>

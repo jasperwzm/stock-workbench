@@ -16,7 +16,7 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
 ---
 
 <header
-  class="sticky top-0 z-[70] border-b border-line-soft bg-paper/90 backdrop-blur-[14px]"
+  class="sticky top-0 z-[70] border-b border-line bg-paper/95"
   data-site-header
 >
   <div class="wrap flex min-h-[72px] items-center gap-[1.2rem] max-md:min-h-[62px] max-md:gap-[0.5rem]">
@@ -26,12 +26,12 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
       aria-label={`${SITE.name} 首页`}
     >
       <span
-        class="grid h-[38px] w-[38px] place-items-center rounded-chip bg-brand font-serif text-[1.45rem] leading-none text-on-brand [box-shadow:inset_0_0_0_1px_var(--brand-ring)] max-md:h-[34px] max-md:w-[34px] max-md:rounded-[10px] max-md:text-[1.25rem]"
+        class="grid h-[36px] w-[36px] place-items-center rounded-[2px] border border-brand-bg bg-brand font-sans text-[1.2rem] font-bold leading-none text-on-brand max-md:h-[32px] max-md:w-[32px] max-md:text-[1.1rem]"
         aria-hidden="true">J</span
       >
       <span class="flex flex-col leading-[1.25]">
-        <span class="font-serif text-[1.02rem] font-semibold tracking-[0.02em] whitespace-nowrap max-md:text-[0.95rem]">{SITE.name}</span>
-        <span class="mt-0.5 text-[0.64rem] tracking-[0.18em] whitespace-nowrap text-muted max-md:text-[0.58rem]">个人投研手账</span>
+        <span class="font-sans text-[1.02rem] font-semibold tracking-[0.02em] whitespace-nowrap max-md:text-[0.95rem]">{SITE.name}</span>
+        <span class="mt-0.5 text-[0.64rem] tracking-[0.02em] whitespace-nowrap text-muted max-md:text-[0.58rem]">个人投研手账</span>
       </span>
     </a>
 
@@ -43,9 +43,8 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
               <div class="flex items-center">
                 <a
                   class:list={[
-                    'nav-link inline-flex min-h-11 items-center rounded-pill px-3 text-[0.92rem] font-medium whitespace-nowrap text-ink-soft no-underline hover:bg-gold-soft hover:text-gold-strong',
-                    activeKey === item.key &&
-                      'bg-gold-soft font-bold text-gold-strong [box-shadow:inset_0_-2px_0_var(--gold)]',
+                    'nav-link inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-[0.92rem] font-medium whitespace-nowrap text-ink-soft no-underline hover:border-ink hover:text-accent-strong',
+                    activeKey === item.key && 'border-ink font-bold text-accent-strong',
                   ]}
                   href={withBase(item.href)}
                   aria-current={isExact(item.href) ? 'page' : undefined}
@@ -54,7 +53,7 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
                 </a>
                 {item.children && (
                   <button
-                    class="-ml-[0.45rem] grid h-11 w-6 cursor-pointer place-items-center rounded-[10px] bg-transparent p-0 text-[0.65rem] text-muted hover:bg-gold-soft hover:text-gold-strong"
+                    class="-ml-[0.45rem] grid h-11 w-6 cursor-pointer place-items-center rounded-[2px] bg-transparent p-0 text-[0.65rem] text-muted hover:bg-surface-soft hover:text-accent-strong"
                     type="button"
                     aria-expanded="false"
                     aria-controls={`nav-dropdown-${item.key}`}
@@ -68,12 +67,12 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
               {item.children && (
                 <div
                   class:list={[
-                    'nav-dropdown pointer-events-none invisible absolute top-[calc(100%+8px)] z-[80] min-w-[220px] translate-y-[5px] rounded-[16px] border border-line bg-surface p-[0.85rem] opacity-0 shadow-[var(--header-shadow)] transition-[opacity,transform,visibility] duration-[0.14s] ease-[ease] group-hover:pointer-events-auto group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-data-[open=true]:pointer-events-auto group-data-[open=true]:visible group-data-[open=true]:translate-y-0 group-data-[open=true]:opacity-100',
+                    'nav-dropdown pointer-events-none invisible absolute top-[calc(100%+8px)] z-[80] min-w-[220px] translate-y-[5px] rounded-[2px] border border-line bg-surface p-[0.85rem] opacity-0 shadow-[var(--shadow-float)] transition-[opacity,transform,visibility] duration-[0.14s] ease-[ease] group-hover:pointer-events-auto group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-data-[open=true]:pointer-events-auto group-data-[open=true]:visible group-data-[open=true]:translate-y-0 group-data-[open=true]:opacity-100',
                     i === NAV_ITEMS.length - 1 ? 'right-0' : 'left-1/2 -translate-x-1/2',
                   ]}
                   id={`nav-dropdown-${item.key}`}
                 >
-                  <p class="mx-[0.45rem] mt-[0.2rem] mb-[0.55rem] text-[0.66rem] font-bold tracking-[0.16em] text-gold-strong">{item.label}</p>
+                  <p class="mx-[0.45rem] mt-[0.2rem] mb-[0.55rem] text-[0.68rem] font-semibold tracking-[0.02em] text-muted">{item.label}</p>
                   <ul
                     class:list={[
                       'grid list-none gap-[0.1rem] p-0',
@@ -84,11 +83,11 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
                     {item.children.map((child) => (
                       <li>
                         <a
-                          class="flex items-center gap-[0.45rem] rounded-[9px] px-[0.55rem] py-[0.46rem] text-[0.86rem] leading-[1.45] text-ink-soft no-underline hover:bg-gold-soft hover:text-gold-strong"
+                          class="flex items-center gap-[0.45rem] rounded-[2px] px-[0.55rem] py-[0.46rem] text-[0.86rem] leading-[1.45] text-ink-soft no-underline hover:bg-surface-soft hover:text-accent-strong"
                           href={withBase(child.href)}
                         >
                           {child.order != null && (
-                            <span class="flex-[0_0_auto] font-mono text-[0.66rem] text-gold" aria-hidden="true">
+                            <span class="flex-[0_0_auto] font-mono text-[0.66rem] text-accent" aria-hidden="true">
                               {String(child.order).padStart(2, '0')}
                             </span>
                           )}
@@ -107,7 +106,7 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
     </nav>
 
     <button
-      class="ml-auto hidden h-11 w-11 flex-[0_0_auto] cursor-pointer place-items-center rounded-pill border border-line bg-surface text-ink-soft hover:border-gold-line hover:bg-gold-soft hover:text-gold-strong max-md:grid"
+      class="ml-auto hidden h-11 w-11 flex-[0_0_auto] cursor-pointer place-items-center rounded-[2px] border border-line bg-surface text-ink-soft hover:border-ink hover:bg-accent-soft hover:text-accent-strong max-md:grid"
       type="button"
       aria-label="打开菜单"
       aria-controls="mobile-nav"
@@ -121,7 +120,7 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
     </button>
 
     <button
-      class="grid h-11 w-11 flex-[0_0_auto] cursor-pointer place-items-center rounded-pill border border-line bg-surface text-ink-soft hover:border-gold-line hover:bg-gold-soft hover:text-gold-strong"
+      class="grid h-11 w-11 flex-[0_0_auto] cursor-pointer place-items-center rounded-[2px] border border-line bg-surface text-ink-soft hover:border-ink hover:bg-accent-soft hover:text-accent-strong"
       type="button"
       role="switch"
       aria-checked="false"
@@ -165,7 +164,7 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
     aria-label="关闭菜单"
     data-drawer-close></button>
   <div
-    class="absolute top-0 right-0 bottom-0 flex w-[min(82vw,320px)] animate-drawer-in flex-col overflow-y-auto bg-surface px-[1.1rem] pt-4 pb-[1.4rem] [box-shadow:var(--drawer-shadow)]"
+    class="absolute top-0 right-0 bottom-0 flex w-[min(82vw,320px)] animate-drawer-in flex-col overflow-y-auto border-l border-line bg-surface px-[1.1rem] pt-4 pb-[1.4rem] shadow-[var(--shadow-float)]"
     role="dialog"
     aria-modal="true"
     aria-labelledby="mobile-nav-title"
@@ -173,7 +172,7 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
     <div class="flex items-center justify-between pb-[0.6rem]">
       <h2 id="mobile-nav-title" class="m-0 text-[1.2rem]">导航</h2>
       <button
-        class="drawer__close h-11 w-11 cursor-pointer rounded-full border border-line bg-transparent text-[1.5rem] leading-none text-ink-soft"
+        class="drawer__close h-11 w-11 cursor-pointer rounded-[2px] border border-line bg-transparent text-[1.5rem] leading-none text-ink-soft hover:border-ink hover:text-accent-strong"
         type="button"
         aria-label="关闭菜单"
         data-drawer-close>×</button
@@ -188,21 +187,21 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
                 <details class="group" data-drawer-group open={activeKey === item.key}>
                   <summary
                     class:list={[
-                      'drawer-summary flex min-h-[54px] cursor-pointer items-center justify-between border-b border-line-soft px-[0.1rem] py-[0.2rem] font-serif text-[1.28rem] [&::-webkit-details-marker]:hidden',
-                      activeKey === item.key && 'text-gold-strong',
+                      'drawer-summary flex min-h-[54px] cursor-pointer items-center justify-between border-b border-line-soft px-[0.1rem] py-[0.2rem] font-sans text-[1.18rem] font-semibold [&::-webkit-details-marker]:hidden',
+                      activeKey === item.key && 'text-accent-strong',
                     ]}
                   >
                     <span>{item.label}</span>
                     <span class="inline-flex items-center gap-2">
-                      <span class="min-w-6 rounded-pill bg-surface-soft px-[0.35rem] py-[0.08rem] text-center font-sans text-[0.68rem] text-muted">{item.children?.length}</span>
-                      <span class="text-[1rem] text-gold transition-transform duration-[0.15s] ease-[ease] group-open:rotate-45" aria-hidden="true">＋</span>
+                      <span class="min-w-6 rounded-[2px] border border-line-soft bg-surface-soft px-[0.35rem] py-[0.08rem] text-center font-mono text-[0.68rem] text-muted">{item.children?.length}</span>
+                      <span class="text-[1rem] text-accent transition-transform duration-[0.15s] ease-[ease] group-open:rotate-45" aria-hidden="true">＋</span>
                     </span>
                   </summary>
                   <ul class="drawer-sub list-none border-b border-line-soft px-0 pt-[0.25rem] pb-[0.55rem]">
                     {item.key === 'market' && (
                       <li>
                         <a
-                          class="flex min-h-11 items-center rounded-[10px] px-[0.65rem] text-[0.93rem] font-semibold text-gold-strong no-underline hover:bg-gold-soft hover:text-gold-strong"
+                          class="flex min-h-11 items-center rounded-[2px] px-[0.65rem] text-[0.93rem] font-semibold text-accent-strong no-underline hover:bg-surface-soft hover:text-accent-strong"
                           href={withBase('/market/')}
                         >
                           总览 · 9 个面板
@@ -212,7 +211,7 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
                     {item.children?.map((child) => (
                       <li>
                         <a
-                          class="flex min-h-11 items-center rounded-[10px] px-[0.65rem] text-[0.93rem] text-ink-soft no-underline hover:bg-gold-soft hover:text-gold-strong"
+                          class="flex min-h-11 items-center rounded-[2px] px-[0.65rem] text-[0.93rem] text-ink-soft no-underline hover:bg-surface-soft hover:text-accent-strong"
                           href={withBase(child.href)}
                         >
                           {child.label}
@@ -226,14 +225,13 @@ const mobileAccordion = (key: string, hasChildren: boolean) => hasChildren && ke
               <li>
                 <a
                   class:list={[
-                    'drawer-toplink flex min-h-[54px] items-center justify-between border-b border-line-soft font-serif text-[1.28rem] no-underline hover:text-gold-strong',
-                    activeKey === item.key && 'text-gold-strong',
+                    'drawer-toplink flex min-h-[54px] items-center justify-between border-b border-line-soft font-sans text-[1.18rem] font-semibold no-underline hover:text-accent-strong',
+                    activeKey === item.key && 'text-accent-strong',
                   ]}
                   href={withBase(item.href)}
                   aria-current={isExact(item.href) ? 'page' : undefined}
                 >
                   {item.label}
-                  <span aria-hidden="true">→</span>
                 </a>
               </li>
             ),

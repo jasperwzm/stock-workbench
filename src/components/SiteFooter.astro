@@ -4,31 +4,31 @@ import { withBase } from '../lib/path';
 const year = new Date().getFullYear();
 ---
 
-<footer class="mt-[4.5rem] max-md:mt-12 border-t border-line-soft bg-surface/55 pt-[1.9rem] pb-[1.2rem]">
+<footer class="mt-[4.5rem] max-md:mt-12 border-t border-line bg-surface pt-[1.9rem] pb-[1.2rem]">
   <div class="wrap flex flex-wrap items-center gap-x-8 gap-y-4">
     <div class="flex items-center gap-[0.6rem]">
       <span
-        class="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-brand font-serif text-[1.25rem] leading-none text-on-brand [box-shadow:inset_0_0_0_1px_var(--brand-ring)]"
+        class="grid h-[32px] w-[32px] place-items-center rounded-[2px] border border-brand-bg bg-brand font-sans text-[1.1rem] font-bold leading-none text-on-brand"
         aria-hidden="true">J</span
       >
       <div>
-        <p class="font-serif text-[0.94rem]">{SITE.name}</p>
+        <p class="font-sans text-[0.94rem] font-semibold">{SITE.name}</p>
         <p class="text-[0.68rem] text-muted">个人投研手账 · {SITE.period}</p>
       </div>
     </div>
     <nav class="ml-auto flex flex-wrap gap-x-4 gap-y-1 text-[0.8rem] max-md:ml-0" aria-label="页脚导航">
-      <a class="text-muted no-underline hover:text-gold-strong" href={withBase('/write/')}>写作台</a>
-      <a class="text-muted no-underline hover:text-gold-strong" href={withBase('/market/')}>市场环境</a>
-      <a class="text-muted no-underline hover:text-gold-strong" href={withBase('/tools/screener/')}>筛选台</a>
-      <a class="text-muted no-underline hover:text-gold-strong" href={withBase('/review/')}>复盘</a>
-      <a class="text-muted no-underline hover:text-gold-strong" href={withBase('/bookshelf/')}>书单</a>
-      <a class="text-muted no-underline hover:text-gold-strong" href={withBase('/backup/')}>数据与备份</a>
+      <a class="text-muted no-underline hover:text-accent-strong" href={withBase('/write/')}>写作台</a>
+      <a class="text-muted no-underline hover:text-accent-strong" href={withBase('/market/')}>市场环境</a>
+      <a class="text-muted no-underline hover:text-accent-strong" href={withBase('/tools/screener/')}>筛选台</a>
+      <a class="text-muted no-underline hover:text-accent-strong" href={withBase('/review/')}>复盘</a>
+      <a class="text-muted no-underline hover:text-accent-strong" href={withBase('/bookshelf/')}>书单</a>
+      <a class="text-muted no-underline hover:text-accent-strong" href={withBase('/backup/')}>数据与备份</a>
     </nav>
     <p class="basis-full text-[0.74rem] text-faint">个人自用 · 内容与数据随站发布 · 数据截止日见各页标注</p>
   </div>
   <div class="wrap mt-[1.2rem] flex flex-wrap gap-[0.35rem] border-t border-line-soft pt-[0.9rem] text-[0.7rem] text-faint">
     <span>© {year} Jasper交易工作台</span>
-    <span class="text-gold-line" aria-hidden="true">·</span>
+    <span class="text-ink" aria-hidden="true">·</span>
     <span>仅供本人记录与研究，不构成投资建议</span>
   </div>
 </footer>

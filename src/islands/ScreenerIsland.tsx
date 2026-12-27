@@ -828,10 +828,10 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
 
   return (
     <div className="screener mt-4">
-      <div className="mb-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-[0.6rem] border-b border-line-soft pb-[0.95rem]">
+      <div className="mb-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-[0.6rem] border-b border-line pb-[0.75rem]">
         <div className="flex min-w-0 flex-[1_1_420px] flex-nowrap items-center gap-[0.45rem] max-md:basis-full">
           <div
-            className="view-tabs flex min-w-0 flex-[1_1_auto] gap-[0.3rem] overflow-x-auto py-[3px] [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]"
+            className="view-tabs flex min-w-0 flex-[1_1_auto] gap-[0.15rem] overflow-x-auto py-[1px] [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]"
             role="group"
             aria-label="视图切换"
           >
@@ -839,10 +839,10 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
               <button
                 key={v.id}
                 type="button"
-                className={`view-tab max-w-[260px] flex-[0_0_auto] cursor-pointer overflow-hidden text-ellipsis whitespace-nowrap rounded-pill border px-[0.85rem] py-[0.3rem] text-[0.8rem] ${
+                className={`view-tab max-w-[260px] flex-[0_0_auto] cursor-pointer overflow-hidden text-ellipsis whitespace-nowrap rounded-none border-0 border-b-2 px-[0.75rem] py-[0.45rem] text-[0.8rem] ${
                   v.id === view.id
-                    ? 'border-inverse bg-inverse font-semibold text-on-inverse'
-                    : 'border-line bg-surface text-ink-soft hover:border-gold-line hover:bg-gold-soft hover:text-gold-strong'
+                    ? 'border-ink bg-surface-accent font-semibold text-accent-strong'
+                    : 'border-transparent bg-transparent text-ink-soft hover:bg-surface hover:text-accent-strong'
                 }`}
                 aria-pressed={v.id === view.id}
                 onClick={() => apply((s) => setActiveView(s, v.id))}
@@ -862,14 +862,14 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
           </button>
         </div>
         <p className="screener-dateline flex-[0_0_auto] text-[0.74rem] whitespace-nowrap text-muted max-md:w-full max-md:whitespace-normal">
-          数据截止 <strong className="font-mono font-semibold text-gold-strong">{cutoff}</strong>
+          数据截止 <strong className="font-mono font-semibold text-accent-strong">{cutoff}</strong>
           <span aria-hidden="true"> · </span>
           自动保存于本机浏览器
         </p>
       </div>
 
       <div
-        className="screener-sync mt-[0.7rem] flex flex-wrap items-center gap-x-[0.6rem] gap-y-[0.4rem] rounded-[12px] border border-line-soft bg-surface/55 px-[0.85rem] py-[0.55rem] text-[0.76rem] text-ink-soft"
+        className="screener-sync mt-[0.7rem] flex flex-wrap items-center gap-x-[0.6rem] gap-y-[0.4rem] rounded-[2px] border border-line bg-surface px-[0.85rem] py-[0.55rem] text-[0.76rem] text-ink-soft"
         role="status"
         aria-live="polite"
         data-sync-status={syncStatus}
@@ -934,14 +934,14 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
 
       {!auth.authenticated && showLogin && (
         <form
-          className="mt-[0.6rem] flex flex-wrap items-end gap-x-[0.65rem] gap-y-[0.5rem] rounded-[12px] border border-gold-line bg-surface-gold px-[0.85rem] py-[0.7rem]"
+          className="mt-[0.6rem] flex flex-wrap items-end gap-x-[0.65rem] gap-y-[0.5rem] rounded-[2px] border border-ink border-l-2 border-l-ink bg-surface-accent px-[0.85rem] py-[0.7rem]"
           onSubmit={handleLogin}
           aria-label="登录以同步视图"
         >
           <label className="flex min-w-[220px] flex-[1_1_260px] flex-col gap-1 text-[0.74rem] text-muted">
             管理员口令
             <input
-              className="text-input min-h-10 w-full rounded-[10px] border border-line bg-surface px-[0.7rem] text-ink focus:border-gold-line"
+              className="text-input min-h-10 w-full rounded-[2px] border border-line bg-surface px-[0.7rem] text-ink focus:border-ink"
               type="password"
               name="password"
               autoComplete="current-password"
@@ -983,7 +983,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
       )}
 
       {syncNotice && (
-        <p className="screener-sync-notice mt-[0.6rem] rounded-[10px] border border-gold-line bg-notice px-[0.85rem] py-2 text-[0.78rem] leading-[1.7] text-gold-strong" role="status">
+        <p className="screener-sync-notice mt-[0.6rem] rounded-[2px] border border-ink bg-notice px-[0.85rem] py-2 text-[0.78rem] leading-[1.7] text-accent-strong" role="status">
           {syncNotice}
           <button
             type="button"
@@ -997,7 +997,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
 
       {pendingList.length > 0 && (
         <section
-          className="screener-conflicts mt-[0.7rem] flex flex-col gap-2 rounded-[14px] border border-danger-line bg-up-bg px-[0.95rem] py-[0.75rem]"
+          className="screener-conflicts mt-[0.7rem] flex flex-col gap-2 rounded-[2px] border border-danger-line border-l-2 border-l-danger bg-up-bg px-[0.95rem] py-[0.75rem]"
           aria-label="同步冲突待处理"
         >
           <h3 className="m-0 text-[0.95rem] text-danger-strong">同步冲突待处理</h3>
@@ -1055,7 +1055,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
       {preview && mergePreview && (
         <section
           id="merge-preview"
-          className="mt-[0.7rem] flex flex-col gap-2 rounded-[14px] border border-gold-line bg-surface-gold px-[0.95rem] py-[0.8rem]"
+          className="mt-[0.7rem] flex flex-col gap-2 rounded-[2px] border border-ink border-l-2 border-l-ink bg-surface-accent px-[0.95rem] py-[0.8rem]"
           aria-label="首次合并预览"
         >
           <h3 className="m-0 text-[1rem]">首次同步：先确认合并预览</h3>
@@ -1070,7 +1070,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
               return (
                 <li
                   key={item.id}
-                  className="rounded-[10px] border border-line-soft bg-surface px-[0.7rem] py-[0.5rem] text-[0.79rem] leading-[1.7] text-ink-soft"
+                  className="rounded-[2px] border border-line bg-surface px-[0.7rem] py-[0.5rem] text-[0.79rem] leading-[1.7] text-ink-soft"
                   data-merge-item={item.id}
                   data-merge-status={item.status}
                 >
@@ -1183,14 +1183,14 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
       {managerOpen && (
         <section
           id="view-manager"
-          className="mt-[0.9rem] flex flex-col gap-3 rounded-[14px] border border-gold-line bg-surface-gold px-[1.05rem] py-4"
+          className="mt-[0.9rem] flex flex-col gap-3 rounded-[2px] border border-ink border-l-2 border-l-ink bg-surface-accent px-[1.05rem] py-4"
           aria-label="管理视图"
         >
           <div className="flex flex-wrap items-end gap-x-[1.2rem] gap-y-[0.7rem]">
             <label className="flex min-w-0 flex-[1_1_250px] flex-col gap-1">
               <span className="text-[0.72rem] text-muted">当前视图改名</span>
               <input
-                className="text-input min-h-10 w-full rounded-[10px] border border-line bg-surface px-[0.7rem] text-ink focus:border-gold-line"
+                className="text-input min-h-10 w-full rounded-[2px] border border-line bg-surface px-[0.7rem] text-ink focus:border-ink"
                 type="text"
                 maxLength={80}
                 value={renameDraft}
@@ -1315,9 +1315,9 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
 
       {notice && (
         <p
-          className={`screener-notice mt-[0.8rem] rounded-[10px] border px-[0.85rem] py-2 text-[0.8rem] leading-[1.65] ${
+          className={`screener-notice mt-[0.8rem] rounded-[2px] border px-[0.85rem] py-2 text-[0.8rem] leading-[1.65] ${
             notice.kind === 'ok'
-              ? 'border-gold-line bg-notice text-gold-strong'
+              ? 'border-ink bg-notice text-accent-strong'
               : notice.kind === 'error'
                 ? 'border-danger-line bg-up-bg text-danger-strong'
                 : 'border-line-soft bg-surface-soft text-ink-soft'
@@ -1328,13 +1328,13 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
         </p>
       )}
       {!storageOk && (
-        <p className="screener-notice mt-[0.8rem] rounded-[10px] border border-danger-line bg-up-bg px-[0.85rem] py-2 text-[0.8rem] leading-[1.65] text-danger-strong" role="alert">
+        <p className="screener-notice mt-[0.8rem] rounded-[2px] border border-danger-line bg-up-bg px-[0.85rem] py-2 text-[0.8rem] leading-[1.65] text-danger-strong" role="alert">
           当前浏览器无法写入本地存储，刷新后改动可能丢失。
         </p>
       )}
 
       <section className="mt-[1.9rem]" aria-labelledby="screener-index-title">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem]">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
           <h2 id="screener-index-title" className="text-[1.45rem]">指数与均线</h2>
           <p className="text-[0.85rem] text-muted">内置日线 · 勾选要参与条件的 EMA / MA</p>
         </div>
@@ -1344,12 +1344,12 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
             return (
               <fieldset
                 key={id}
-                className={`min-w-0 rounded-[16px] border border-line bg-surface px-[0.95rem] pt-[0.8rem] pb-[0.95rem] ${
-                  cfg.enabled ? '' : 'border-dashed bg-surface/50'
+                className={`min-w-0 rounded-[2px] border border-line bg-surface px-[0.95rem] pt-[0.8rem] pb-[0.95rem] ${
+                  cfg.enabled ? 'border-l-2 border-l-ink' : 'border-dashed bg-surface/50'
                 }`}
               >
                 <legend className="mb-[0.35rem] flex w-full items-center justify-between p-0">
-                  <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-[0.55rem] font-serif text-[1.15rem]">
+                  <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-[0.55rem] font-sans text-[1.15rem]">
                     <input
                       type="checkbox"
                       checked={cfg.enabled}
@@ -1366,7 +1366,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                 <div className="flex flex-col gap-[0.3rem]">
                   {FAMILIES.map((family: Family) => (
                     <div className="flex items-start gap-[0.4rem]" key={family}>
-                      <p className="m-0 flex-[0_0_2.5rem] pt-2 font-mono text-[0.68rem] text-gold-strong">{family.toUpperCase()}</p>
+                      <p className="m-0 flex-[0_0_2.5rem] pt-2 font-mono text-[0.68rem] text-accent-strong">{family.toUpperCase()}</p>
                       <ul
                         className={`m-0 flex list-none flex-wrap gap-1 p-0 ${
                           cfg.enabled ? '' : 'opacity-[0.66]'
@@ -1374,7 +1374,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                       >
                         {PERIODS.map((period) => (
                           <li key={period}>
-                            <label className="inline-flex min-h-[34px] cursor-pointer items-center gap-[0.2rem] rounded-pill border border-line-soft bg-surface-soft px-2 py-[0.15rem] font-mono text-[0.76rem] text-ink-soft has-checked:border-gold-line has-checked:bg-gold-soft has-checked:text-gold-strong max-md:min-h-[38px] [&>input]:m-0 [&>input]:h-3.5 [&>input]:w-3.5">
+                            <label className="inline-flex min-h-[34px] cursor-pointer items-center gap-[0.2rem] rounded-pill border border-line-soft bg-surface-soft px-2 py-[0.15rem] font-mono text-[0.76rem] text-ink-soft has-checked:border-ink has-checked:bg-accent-soft has-checked:text-accent-strong max-md:min-h-[38px] [&>input]:m-0 [&>input]:h-3.5 [&>input]:w-3.5">
                               <input
                                 type="checkbox"
                                 checked={cfg.selection[family].includes(period)}
@@ -1398,19 +1398,19 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
       </section>
 
       <section className="mt-[1.9rem]" aria-labelledby="screener-mode-title">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem]">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
           <h2 id="screener-mode-title" className="text-[1.45rem]">统计方式</h2>
           <p className="text-[0.85rem] text-muted">切换时各自的条件都保留</p>
         </div>
         <div className="grid grid-cols-[1.15fr_1fr] gap-3 max-tab:grid-cols-1">
-          <div className="min-w-0 rounded-[14px] border border-line-soft bg-surface px-[0.95rem] py-[0.8rem]">
-            <div className="inline-flex rounded-pill border border-line bg-surface-soft p-[3px]" role="group" aria-label="统计方式">
+          <div className="min-w-0 rounded-[2px] border border-line bg-surface px-[0.95rem] py-[0.8rem]">
+            <div className="inline-flex border border-line bg-surface" role="group" aria-label="统计方式">
               <button
                 type="button"
-                className={`min-h-[38px] cursor-pointer rounded-pill border-0 px-[0.9rem] py-[0.3rem] text-[0.82rem] ${
+                className={`min-h-[38px] cursor-pointer border-0 border-b-2 px-[0.9rem] py-[0.3rem] text-[0.82rem] ${
                   view.mode === 'separate'
-                    ? 'bg-inverse font-semibold text-on-inverse'
-                    : 'bg-transparent text-ink-soft'
+                    ? 'border-ink bg-surface-accent font-semibold text-accent-strong'
+                    : 'border-transparent bg-transparent text-ink-soft hover:text-accent-strong'
                 }`}
                 aria-pressed={view.mode === 'separate'}
                 onClick={() => apply((s) => setMode(s, view.id, 'separate'))}
@@ -1419,10 +1419,10 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
               </button>
               <button
                 type="button"
-                className={`min-h-[38px] cursor-pointer rounded-pill border-0 px-[0.9rem] py-[0.3rem] text-[0.82rem] ${
+                className={`min-h-[38px] cursor-pointer border-0 border-b-2 px-[0.9rem] py-[0.3rem] text-[0.82rem] ${
                   view.mode === 'mixed'
-                    ? 'bg-inverse font-semibold text-on-inverse'
-                    : 'bg-transparent text-ink-soft'
+                    ? 'border-ink bg-surface-accent font-semibold text-accent-strong'
+                    : 'border-transparent bg-transparent text-ink-soft hover:text-accent-strong'
                 }`}
                 aria-pressed={view.mode === 'mixed'}
                 onClick={() => apply((s) => setMode(s, view.id, 'mixed'))}
@@ -1436,13 +1436,13 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
             </p>
           </div>
 
-          <div className="min-w-0 rounded-[14px] border border-line-soft bg-surface px-[0.95rem] py-[0.8rem]">
+          <div className="min-w-0 rounded-[2px] border border-line bg-surface px-[0.95rem] py-[0.8rem]">
             <p className="mb-[0.3rem] text-[0.72rem] text-muted">满足方式</p>
             {view.mode === 'mixed' ? (
               <label className="mt-[0.3rem] flex items-center gap-[0.55rem] text-[0.82rem]">
                 <span className="visually-hidden">混合条件的满足方式</span>
                 <select
-                  className="max-w-full min-h-[38px] rounded-[8px] border border-line bg-surface px-[0.45rem] text-[0.82rem] text-ink-soft hover:border-gold-line"
+                  className="max-w-full min-h-[38px] rounded-[2px] border border-line bg-surface px-[0.45rem] text-[0.82rem] text-ink-soft hover:border-ink"
                   value={view.mixed.logic}
                   onChange={(e) =>
                     apply((s) => setMixedLogic(s, view.id, e.target.value === 'or' ? 'or' : 'and'))
@@ -1457,7 +1457,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                 <label className="mt-[0.3rem] flex items-center gap-[0.55rem] text-[0.82rem]" key={id}>
                   <span>{INDEX_META[id].shortName}</span>
                   <select
-                    className="max-w-full min-h-[38px] rounded-[8px] border border-line bg-surface px-[0.45rem] text-[0.82rem] text-ink-soft hover:border-gold-line"
+                    className="max-w-full min-h-[38px] rounded-[2px] border border-line bg-surface px-[0.45rem] text-[0.82rem] text-ink-soft hover:border-ink"
                     value={thisIndex(id).logic}
                     aria-label={`${INDEX_META[id].name}条件的满足方式`}
                     onChange={(e) =>
@@ -1479,7 +1479,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
       </section>
 
       <section className="mt-[1.9rem]" aria-labelledby="screener-condition-title">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem]">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
           <h2 id="screener-condition-title" className="text-[1.45rem]">筛选条件</h2>
           <p className="text-[0.85rem] text-muted">只有勾选的均线才会出现在下拉框里</p>
         </div>
@@ -1492,7 +1492,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
               const tokens = tokensForIndex(cfg);
               return (
                 <section
-                  className="mt-3 rounded-[14px] border border-line-soft bg-surface px-[0.95rem] py-[0.8rem] max-md:p-3"
+                  className="mt-3 rounded-[2px] border border-line bg-surface px-[0.95rem] py-[0.8rem] max-md:p-3"
                   key={id}
                   aria-label={`${INDEX_META[id].name}条件`}
                 >
@@ -1510,7 +1510,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                           key={c.id}
                         >
                           <select
-                            className="min-w-0 max-w-full flex-[1_1_0] max-h-none min-h-[38px] rounded-[8px] border border-line bg-surface px-[0.45rem] text-[0.82rem] text-ink-soft hover:border-gold-line max-md:w-full"
+                            className="min-w-0 max-w-full flex-[1_1_0] max-h-none min-h-[38px] rounded-[2px] border border-line bg-surface px-[0.45rem] text-[0.82rem] text-ink-soft hover:border-ink max-md:w-full"
                             aria-label={`${INDEX_META[id].name} 第 ${ci + 1} 条条件：左侧`}
                             value={c.left}
                             onChange={(e) =>
@@ -1524,7 +1524,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                             ))}
                           </select>
                           <select
-                            className="min-w-0 max-w-full min-h-[38px] flex-[0_0_58px] rounded-[8px] border border-line bg-surface px-[0.45rem] text-[0.82rem] text-ink-soft hover:border-gold-line max-md:w-full"
+                            className="min-w-0 max-w-full min-h-[38px] flex-[0_0_58px] rounded-[2px] border border-line bg-surface px-[0.45rem] text-[0.82rem] text-ink-soft hover:border-ink max-md:w-full"
                             aria-label={`${INDEX_META[id].name} 第 ${ci + 1} 条条件：比较符`}
                             value={c.op}
                             onChange={(e) =>
@@ -1536,7 +1536,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                             {OP_KEYS.map((op) => <option key={op} value={op}>{OP_LABELS[op]}</option>)}
                           </select>
                           <select
-                            className="min-w-0 max-w-full flex-[1_1_0] min-h-[38px] rounded-[8px] border border-line bg-surface px-[0.45rem] text-[0.82rem] text-ink-soft hover:border-gold-line max-md:w-full"
+                            className="min-w-0 max-w-full flex-[1_1_0] min-h-[38px] rounded-[2px] border border-line bg-surface px-[0.45rem] text-[0.82rem] text-ink-soft hover:border-ink max-md:w-full"
                             aria-label={`${INDEX_META[id].name} 第 ${ci + 1} 条条件：右侧`}
                             value={c.right}
                             onChange={(e) =>
@@ -1551,7 +1551,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                           </select>
                           <button
                             type="button"
-                            className="h-[38px] w-[38px] flex-[0_0_38px] cursor-pointer rounded-full border border-line-soft bg-transparent text-[1.1rem] leading-none text-muted hover:border-danger-border hover:bg-up-bg hover:text-danger"
+                            className="h-[38px] w-[38px] flex-[0_0_38px] cursor-pointer rounded-[2px] border border-line-soft bg-transparent text-[1.1rem] leading-none text-muted hover:border-danger-border hover:bg-up-bg hover:text-danger"
                             aria-label={`删除 ${INDEX_META[id].name} 第 ${ci + 1} 条条件`}
                             onClick={() => apply((s) => removeIndexCondition(s, view.id, id, c.id))}
                           >
@@ -1580,7 +1580,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
           )
         ) : (
           <section
-            className="mt-3 rounded-[14px] border border-line-soft bg-surface px-[0.95rem] py-[0.8rem] max-md:p-3"
+            className="mt-3 rounded-[2px] border border-line bg-surface px-[0.95rem] py-[0.8rem] max-md:p-3"
             aria-label="混合条件"
           >
             <header className="condition-card__head mb-2 flex items-baseline justify-between gap-2">
@@ -1597,7 +1597,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                     key={c.id}
                   >
                     <select
-                      className="min-w-0 max-w-full flex-[1_1_0] min-h-[38px] rounded-[8px] border border-line bg-surface px-[0.45rem] text-[0.82rem] text-ink-soft hover:border-gold-line max-md:w-full"
+                      className="min-w-0 max-w-full flex-[1_1_0] min-h-[38px] rounded-[2px] border border-line bg-surface px-[0.45rem] text-[0.82rem] text-ink-soft hover:border-ink max-md:w-full"
                       aria-label={`混合条件第 ${ci + 1} 条：左侧`}
                       value={c.left}
                       onChange={(e) =>
@@ -1613,7 +1613,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                       ))}
                     </select>
                     <select
-                      className="min-w-0 max-w-full min-h-[38px] flex-[0_0_58px] rounded-[8px] border border-line bg-surface px-[0.45rem] text-[0.82rem] text-ink-soft hover:border-gold-line max-md:w-full"
+                      className="min-w-0 max-w-full min-h-[38px] flex-[0_0_58px] rounded-[2px] border border-line bg-surface px-[0.45rem] text-[0.82rem] text-ink-soft hover:border-ink max-md:w-full"
                       aria-label={`混合条件第 ${ci + 1} 条：比较符`}
                       value={c.op}
                       onChange={(e) =>
@@ -1625,7 +1625,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                       {OP_KEYS.map((op) => <option key={op} value={op}>{OP_LABELS[op]}</option>)}
                     </select>
                     <select
-                      className="min-w-0 max-w-full flex-[1_1_0] min-h-[38px] rounded-[8px] border border-line bg-surface px-[0.45rem] text-[0.82rem] text-ink-soft hover:border-gold-line max-md:w-full"
+                      className="min-w-0 max-w-full flex-[1_1_0] min-h-[38px] rounded-[2px] border border-line bg-surface px-[0.45rem] text-[0.82rem] text-ink-soft hover:border-ink max-md:w-full"
                       aria-label={`混合条件第 ${ci + 1} 条：右侧`}
                       value={c.right}
                       onChange={(e) =>
@@ -1642,7 +1642,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                     </select>
                     <button
                       type="button"
-                      className="h-[38px] w-[38px] flex-[0_0_38px] cursor-pointer rounded-full border border-line-soft bg-transparent text-[1.1rem] leading-none text-muted hover:border-danger-border hover:bg-up-bg hover:text-danger"
+                      className="h-[38px] w-[38px] flex-[0_0_38px] cursor-pointer rounded-[2px] border border-line-soft bg-transparent text-[1.1rem] leading-none text-muted hover:border-danger-border hover:bg-up-bg hover:text-danger"
                       aria-label={`删除混合条件第 ${ci + 1} 条`}
                       onClick={() => apply((s) => removeMixedCondition(s, view.id, c.id))}
                     >
@@ -1687,7 +1687,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
       </div>
 
       <section className="mt-[1.9rem]" aria-labelledby="screener-chart-title">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem]">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
           <h2 id="screener-chart-title" className="text-[1.45rem]">年度满足天数</h2>
           <p className="text-[0.85rem] text-muted">按自然年统计 · 折线图</p>
         </div>
@@ -1708,23 +1708,23 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
           </>
         ) : (
           <div
-            className="m-0 rounded-[14px] border border-dashed border-line bg-surface/50 px-4 py-6 text-center text-[0.82rem] leading-[1.8] text-muted"
+            className="m-0 rounded-[2px] border border-dashed border-line bg-surface px-4 py-6 text-center text-[0.82rem] leading-[1.8] text-muted"
             role="status"
           >
-            <p className="mb-1 font-serif text-[1.15rem] text-ink-soft">还没有可统计的结果</p>
+            <p className="mb-1 font-sans text-[1.15rem] text-ink-soft">还没有可统计的结果</p>
             <p>请确认：至少启用一个指数，勾选均线，并有一条有效的条件。</p>
           </div>
         )}
       </section>
 
       <section className="mt-[1.9rem]" aria-labelledby="screener-table-title">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem]">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
           <h2 id="screener-table-title" className="text-[1.45rem]">年度明细</h2>
           <p className="text-[0.85rem] text-muted">当前视图 · 单位：天</p>
         </div>
         {result.years.length > 0 ? (
           <div
-            className="max-w-full overflow-x-auto rounded-[14px] border border-line bg-surface focus-visible:outline-offset-2 [-webkit-overflow-scrolling:touch]"
+            className="max-w-full overflow-x-auto rounded-[2px] border border-line bg-surface focus-visible:outline-offset-2 [-webkit-overflow-scrolling:touch]"
             tabIndex={0}
             role="region"
             aria-label="年度明细表，可横向滚动"
@@ -1737,7 +1737,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                 <tr>
                   <th
                     scope="col"
-                    className="sticky top-0 left-0 z-[3] border-r border-b border-line-soft bg-surface-gold px-[0.7rem] py-[0.46rem] text-left text-[0.75rem] font-semibold whitespace-nowrap"
+                    className="sticky top-0 left-0 z-[3] border-r border-b border-line-soft bg-surface-accent px-[0.7rem] py-[0.46rem] text-left text-[0.75rem] font-semibold whitespace-nowrap"
                   >
                     年份
                   </th>
@@ -1745,7 +1745,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                     <th
                       scope="col"
                       key={s.id}
-                      className="sticky top-0 z-[1] border-b border-line-soft bg-surface-gold px-[0.7rem] py-[0.46rem] text-right text-[0.75rem] font-semibold whitespace-nowrap"
+                      className="sticky top-0 z-[1] border-b border-line-soft bg-surface-accent px-[0.7rem] py-[0.46rem] text-right text-[0.75rem] font-semibold whitespace-nowrap"
                     >
                       {s.name}（天）
                     </th>
@@ -1778,14 +1778,14 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                 <tr>
                   <th
                     scope="row"
-                    className="sticky left-0 z-[2] border-t-2 border-r border-b-0 border-gold-line border-r-line-soft bg-surface-gold px-[0.7rem] py-[0.46rem] text-left font-semibold whitespace-nowrap"
+                    className="sticky left-0 z-[2] border-t-2 border-r border-b-0 border-ink border-r-line-soft bg-surface-accent px-[0.7rem] py-[0.46rem] text-left font-semibold whitespace-nowrap"
                   >
                     合计
                   </th>
                   {result.series.map((s) => (
                     <td
                       key={s.id}
-                      className="border-t-2 border-b-0 border-gold-line bg-surface-gold px-[0.7rem] py-[0.46rem] text-right font-semibold whitespace-nowrap"
+                      className="border-t-2 border-b-0 border-ink bg-surface-accent px-[0.7rem] py-[0.46rem] text-right font-semibold whitespace-nowrap"
                     >
                       {s.total}
                     </td>
@@ -1794,14 +1794,14 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
                 <tr>
                   <th
                     scope="row"
-                    className="sticky left-0 z-[2] border-t-2 border-r border-b-0 border-gold-line border-r-line-soft bg-surface-gold px-[0.7rem] py-[0.46rem] text-left font-semibold whitespace-nowrap"
+                    className="sticky left-0 z-[2] border-t-2 border-r border-b-0 border-ink border-r-line-soft bg-surface-accent px-[0.7rem] py-[0.46rem] text-left font-semibold whitespace-nowrap"
                   >
                     峰值
                   </th>
                   {result.series.map((s) => (
                     <td
                       key={s.id}
-                      className="border-t-2 border-b-0 border-gold-line bg-surface-gold px-[0.7rem] py-[0.46rem] text-right font-semibold whitespace-nowrap"
+                      className="border-t-2 border-b-0 border-ink bg-surface-accent px-[0.7rem] py-[0.46rem] text-right font-semibold whitespace-nowrap"
                     >
                       {s.peakYear === null ? '—' : `${s.peakCount}（${s.peakYear} 年）`}
                     </td>
@@ -1811,7 +1811,7 @@ export default function ScreenerIsland({ snapshots, cutoff }: Props) {
             </table>
           </div>
         ) : (
-          <p className="m-0 rounded-[14px] border border-dashed border-line bg-surface/50 px-4 py-6 text-center text-[0.82rem] leading-[1.8] text-muted">当前没有可统计的年度数据。</p>
+          <p className="m-0 rounded-[2px] border border-dashed border-line bg-surface px-4 py-6 text-center text-[0.82rem] leading-[1.8] text-muted">当前没有可统计的年度数据。</p>
         )}
         {showPartialStar && result.years.includes(partialYear) && (
           <p className="mt-[0.6rem] text-[0.74rem] text-muted">* {partialYear} 年未满年（数据截至 {cutoff}）。</p>

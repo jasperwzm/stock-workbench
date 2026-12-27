@@ -30,7 +30,9 @@ test('导航与首页（验收 2、6）', async ({ page }) => {
   await expect(page.locator('.category-card')).toHaveCount(5);
   await expect(page.locator('.recent-card')).toHaveCount(2);
   await expect(page.locator('.recent-card--review')).toContainText('2026-12-25');
-  await expect(page.locator('.recent-card--note')).toContainText('示例书');
+  // 最近一篇读书笔记随 content/notes 的最新内容变化；只校验卡片渲染出笔记元信息。
+  await expect(page.locator('.recent-card--note')).toContainText('最近读书笔记');
+  await expect(page.locator('.recent-card--note')).toContainText(/共 \d+ 篇/);
   await expect(page.locator('.market-gateway')).toContainText('市场环境');
 });
 

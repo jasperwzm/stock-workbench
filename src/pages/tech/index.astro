@@ -28,13 +28,12 @@ const entries = getTechEntries();
         <ol class="list-none border-t border-line p-0">
           {entries.map((entry, i) => (
             <li class="border-b border-line-soft">
-              <a class="flex items-start gap-4 px-[0.25rem] py-[1.15rem] no-underline hover:text-gold-strong" href={entry.href}>
-                <span class="flex-[0_0_2.1rem] pt-[0.4rem] font-mono text-[0.74rem] text-gold" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <a class="group flex items-start gap-4 px-1 py-[1.05rem] no-underline transition-colors hover:bg-surface hover:text-accent-strong" href={entry.href}>
+                <span class="flex-[0_0_2.1rem] pt-[0.4rem] font-mono text-[0.74rem] tabular-nums text-accent-strong" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
                 <span class="flex min-w-0 flex-[1_1_auto] flex-col gap-[0.25rem]">
-                  <span class="font-serif text-[1.3rem]">{entry.title}</span>
+                  <span class="font-sans text-[1.16rem] leading-snug font-semibold">{entry.title}</span>
                   <span class="text-[0.83rem] leading-[1.7] text-muted">{entry.summary}</span>
                 </span>
-                <span class="pt-[0.3rem] text-gold-line" aria-hidden="true">→</span>
               </a>
             </li>
           ))}

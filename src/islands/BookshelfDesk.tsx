@@ -740,22 +740,25 @@ export default function BookshelfDesk() {
   return (
     <div className="wrap pt-8 max-md:pt-5">
       <nav className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8rem] text-muted" aria-label="面包屑">
-        <a className="text-muted no-underline hover:text-gold-strong" href={withBase('/')}>
+        <a className="text-muted no-underline hover:text-accent-strong" href={withBase('/')}>
           首页
         </a>
         <span aria-hidden="true">/</span>
-        <a className="text-muted no-underline hover:text-gold-strong" href={withBase('/bookshelf/')}>
+        <a className="text-muted no-underline hover:text-accent-strong" href={withBase('/bookshelf/')}>
           书单
         </a>
         <span aria-hidden="true">/</span>
         <span className="text-ink">编辑书单</span>
       </nav>
-      <header className="mb-5 flex flex-wrap items-start justify-between gap-4 border-b border-line-soft pb-4">
+      <header className="mb-5 flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
         <div>
-          <p className="text-[0.72rem] leading-[1.5] font-bold tracking-[0.16em] text-gold-strong uppercase">写作台</p>
-          <h1 className="mt-1 mb-1 font-serif text-[clamp(1.9rem,4.6vw,2.5rem)] leading-tight">编辑书单</h1>
+          <p className="flex items-center gap-[0.5rem] text-[0.74rem] leading-[1.5] font-semibold tracking-[0.02em] text-accent-strong">
+            <span className="inline-block h-[2px] w-4 bg-ink" aria-hidden="true"></span>
+            写作台
+          </p>
+          <h1 className="mt-1 mb-1 font-sans text-[clamp(1.9rem,4.6vw,2.5rem)] leading-tight font-semibold">编辑书单</h1>
           <p className="max-w-[720px] text-[0.82rem] leading-[1.75] text-muted">
-            保存时只重建「在读 → 想读 → 已读」三组列表条目，开头说明与其它章节原样保留。书单文件本身不能整篇删除；这里也不自动改读书笔记的文件。
+            保存时只重建「在读、想读、已读」三组列表条目，开头说明与其它章节原样保留。书单文件本身不能整篇删除；这里也不自动改读书笔记的文件。
           </p>
           <p className="mt-1 font-mono text-[0.74rem] text-faint">content/bookshelf.md</p>
         </div>
@@ -778,13 +781,13 @@ export default function BookshelfDesk() {
       )}
 
       {!auth.loading && !auth.authenticated && !loaded && (
-        <section className="mx-auto max-w-[560px] rounded-card border border-line bg-surface p-5 shadow-card max-md:p-4">
-          <h2 className="font-serif text-[1.5rem]">登录后编辑书单</h2>
+        <section className="mx-auto max-w-[560px] rounded-card border border-line bg-surface p-5 max-md:p-4">
+          <h2 className="font-sans text-[1.5rem]">登录后编辑书单</h2>
           <p className="mt-1 text-[0.88rem] leading-[1.8] text-ink-soft">
             阅读书单保持公开；写入书单需要管理员口令。退出后本机草稿仍在，云端写入停止。
           </p>
           {auth.error && (
-            <p className="mt-3 rounded-[10px] border border-line bg-surface-soft px-3 py-2 text-[0.85rem] text-ink-soft" role="alert">
+            <p className="mt-3 rounded-[2px] border border-line bg-surface-soft px-3 py-2 text-[0.85rem] text-ink-soft" role="alert">
               {auth.error}
             </p>
           )}
@@ -798,7 +801,7 @@ export default function BookshelfDesk() {
             <label className="flex flex-col gap-1 text-[0.82rem] font-semibold text-ink-soft">
               管理员口令
               <input
-                className="min-h-11 rounded-[10px] border border-line bg-paper px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                className="min-h-11 rounded-[2px] border border-line bg-paper px-3 text-[0.95rem] text-ink outline-none focus:border-ink"
                 type="password"
                 autoComplete="current-password"
                 value={loginPassword}
@@ -829,8 +832,8 @@ export default function BookshelfDesk() {
       )}
 
       {auth.authenticated && !loaded && !loading && loadError && (
-        <section className="rounded-card border border-line bg-surface p-5 shadow-card">
-          <h2 className="font-serif text-[1.35rem]">暂时读不到书单</h2>
+        <section className="rounded-card border border-line bg-surface p-5">
+          <h2 className="font-sans text-[1.35rem]">暂时读不到书单</h2>
           <p className="mt-2 text-[0.9rem] text-ink-soft" role="alert">
             {loadError}
           </p>
@@ -851,7 +854,7 @@ export default function BookshelfDesk() {
 
       {loaded && (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-line bg-surface px-4 py-3 text-[0.84rem] text-ink-soft shadow-card">
+          <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-line bg-surface px-4 py-3 text-[0.84rem] text-ink-soft">
             <span role="status" aria-live="polite" data-shelf-status>
               {statusText}
             </span>
@@ -883,27 +886,27 @@ export default function BookshelfDesk() {
           </div>
 
           {!storageOk && (
-            <p className="mb-4 rounded-[10px] border border-line bg-surface-soft px-3 py-2 text-[0.86rem] text-ink-soft" role="alert">
+            <p className="mb-4 rounded-[2px] border border-line bg-surface-soft px-3 py-2 text-[0.86rem] text-ink-soft" role="alert">
               本机草稿写入失败（浏览器禁用了 local storage 或存储已满）。现在只有当前页面里的内容；请不要刷新或关闭页面，先复制书单留底。
             </p>
           )}
           {error && (
-            <p className="mb-4 rounded-[10px] border border-line bg-surface-soft px-3 py-2 text-[0.86rem] text-ink-soft" role="alert">
+            <p className="mb-4 rounded-[2px] border border-line bg-surface-soft px-3 py-2 text-[0.86rem] text-ink-soft" role="alert">
               {error}
             </p>
           )}
           {notice && (
-            <p className="mb-4 rounded-[10px] border border-gold-line bg-gold-soft px-3 py-2 text-[0.86rem] text-gold-strong" role="status">
+            <p className="mb-4 rounded-[2px] border border-ink bg-accent-soft px-3 py-2 text-[0.86rem] text-accent-strong" role="status">
               {notice}
             </p>
           )}
           {draftNotice && (
-            <p className="mb-4 rounded-[10px] border border-line bg-surface-soft px-3 py-2 text-[0.86rem] text-ink-soft">
+            <p className="mb-4 rounded-[2px] border border-line bg-surface-soft px-3 py-2 text-[0.86rem] text-ink-soft">
               {draftNotice}
             </p>
           )}
           {!shelfValidation.ok && (
-            <p className="mb-4 rounded-[10px] border border-line bg-surface-soft px-3 py-2 text-[0.86rem] text-ink-soft" role="alert">
+            <p className="mb-4 rounded-[2px] border border-line bg-surface-soft px-3 py-2 text-[0.86rem] text-ink-soft" role="alert">
               {shelfValidation.error}
             </p>
           )}
@@ -922,7 +925,7 @@ export default function BookshelfDesk() {
                 aria-label={`${group.status}书单`}
               >
                 <header className="flex items-center justify-between gap-2 border-b border-line-soft pb-[0.7rem]">
-                  <h2 className="font-serif text-[1.3rem] text-gold-strong">{group.status}</h2>
+                  <h2 className="font-sans text-[1.3rem] text-accent-strong">{group.status}</h2>
                   <span className="text-[0.72rem] text-muted">{group.items.length} 本</span>
                 </header>
                 <div className="mt-3 grid gap-3">
@@ -932,12 +935,12 @@ export default function BookshelfDesk() {
                   {group.items.map((item, index) => (
                     <div
                       key={`${group.status}-${index}`}
-                      className="grid gap-2 rounded-[10px] border border-line-soft bg-surface-soft p-3"
+                      className="grid gap-2 rounded-[2px] border border-line-soft bg-surface-soft p-3"
                     >
                       <label className="flex flex-col gap-1 text-[0.74rem] font-semibold text-ink-soft">
                         书名 *
                         <input
-                          className="min-h-11 rounded-[9px] border border-line bg-surface px-2.5 text-[0.9rem] text-ink outline-none focus:border-gold"
+                          className="min-h-11 rounded-[2px] border border-line bg-surface px-2.5 text-[0.9rem] text-ink outline-none focus:border-ink"
                           type="text"
                           maxLength={200}
                           value={item.title}
@@ -948,7 +951,7 @@ export default function BookshelfDesk() {
                       <label className="flex flex-col gap-1 text-[0.74rem] font-semibold text-ink-soft">
                         作者
                         <input
-                          className="min-h-11 rounded-[9px] border border-line bg-surface px-2.5 text-[0.9rem] text-ink outline-none focus:border-gold"
+                          className="min-h-11 rounded-[2px] border border-line bg-surface px-2.5 text-[0.9rem] text-ink outline-none focus:border-ink"
                           type="text"
                           maxLength={120}
                           value={item.author}
@@ -959,7 +962,7 @@ export default function BookshelfDesk() {
                       <label className="flex flex-col gap-1 text-[0.74rem] font-semibold text-ink-soft">
                         笔记链接（可选）
                         <input
-                          className="min-h-11 rounded-[9px] border border-line bg-surface px-2.5 font-mono text-[0.8rem] text-ink outline-none focus:border-gold"
+                          className="min-h-11 rounded-[2px] border border-line bg-surface px-2.5 font-mono text-[0.8rem] text-ink outline-none focus:border-ink"
                           type="text"
                           list="shelf-note-targets"
                           value={item.noteTarget}
@@ -974,7 +977,7 @@ export default function BookshelfDesk() {
                         <label className="flex flex-col gap-1 text-[0.74rem] font-semibold text-ink-soft">
                           状态
                           <select
-                            className="min-h-11 rounded-[9px] border border-line bg-surface px-2 text-[0.86rem] text-ink outline-none focus:border-gold"
+                            className="min-h-11 rounded-[2px] border border-line bg-surface px-2 text-[0.86rem] text-ink outline-none focus:border-ink"
                             value={group.status}
                             onChange={(event) =>
                               moveItem(group.status, index, event.target.value as ShelfStatus)
@@ -1041,9 +1044,9 @@ export default function BookshelfDesk() {
             </span>
           </div>
 
-          <div className="mt-6 rounded-card border border-line bg-surface p-4 shadow-card">
+          <div className="mt-6 rounded-card border border-line bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-serif text-[1.2rem]">本机副本</h2>
+              <h2 className="font-sans text-[1.2rem]">本机副本</h2>
               <span className="text-[0.75rem] text-faint">最多保留 {MAX_COPIES} 份；只在本机浏览器，不在云端备份里。</span>
             </div>
             {copies.length === 0 ? (
@@ -1053,7 +1056,7 @@ export default function BookshelfDesk() {
                 {copies.map((copy) => (
                   <li
                     key={copy.id}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[10px] border border-line-soft bg-surface-soft px-3 py-2"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[2px] border border-line-soft bg-surface-soft px-3 py-2"
                   >
                     <span className="text-[0.82rem] text-ink-soft">
                       书单副本 · {formatLocal(copy.savedAt)} · {copy.groups.reduce((n, g) => n + g.items.length, 0)} 本
@@ -1088,8 +1091,8 @@ export default function BookshelfDesk() {
 
           {conflict && conflictOpen && (
             <div className="fixed inset-0 z-[160] grid place-items-center bg-overlay p-4" role="dialog" aria-modal="true" aria-labelledby="shelf-conflict-title">
-              <div className="max-h-[90vh] w-full max-w-[640px] overflow-y-auto rounded-card border border-line bg-surface p-5 shadow-card">
-                <h2 id="shelf-conflict-title" className="font-serif text-[1.45rem]">
+              <div className="max-h-[90vh] w-full max-w-[640px] overflow-y-auto rounded-card border border-line bg-surface p-5 shadow-[var(--shadow-float)]">
+                <h2 id="shelf-conflict-title" className="font-sans text-[1.45rem]">
                   保存书单时发现远端已更新
                 </h2>
                 <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[0.84rem] text-ink-soft">
@@ -1104,7 +1107,7 @@ export default function BookshelfDesk() {
                   两边内容都还在。自动保存已暂停；选择之后才会继续。载入远端前会先留一份本机副本。
                 </p>
                 {overwriteArmed && (
-                  <div className="mt-3 rounded-[10px] border border-gold-line bg-gold-soft px-3 py-2 text-[0.86rem] text-gold-strong" role="alert">
+                  <div className="mt-3 rounded-[2px] border border-ink bg-accent-soft px-3 py-2 text-[0.86rem] text-accent-strong" role="alert">
                     确认用当前本机书单覆盖远端 content/bookshelf.md？远端在这之后的改动会被覆盖，Git 历史仍可找回。
                   </div>
                 )}

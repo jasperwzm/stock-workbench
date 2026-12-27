@@ -25,21 +25,21 @@ const reviews = getReviews();
 
     {
       reviews.length > 0 ? (
-        <ol class="ml-[0.35rem] list-none border-l border-line pr-0 pb-0 pl-[1.45rem] max-md:ml-[0.2rem] max-md:pl-[1.1rem]">
+        <ol class="list-none border-t border-line p-0">
           {reviews.map((review) => (
             <li
-              class="timeline-item relative grid grid-cols-[8.5rem_minmax(0,1fr)] gap-[1.2rem] border-b border-line-soft py-[1.35rem] before:absolute before:top-[1.85rem] before:-left-[1.69rem] before:h-[0.48rem] before:w-[0.48rem] before:rounded-full before:bg-gold before:shadow-[0_0_0_4px_var(--bg)] before:content-[''] last:border-b-0 max-md:grid-cols-1 max-md:gap-[0.35rem] max-md:py-[1.05rem] max-md:before:top-[1.45rem] max-md:before:-left-[1.35rem]"
+              class="timeline-item grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-5 gap-y-1 border-b border-line-soft py-[1.15rem] max-md:grid-cols-1 max-md:gap-y-[0.35rem] max-md:py-[0.95rem]"
             >
-              <time class="pt-[0.18rem] font-mono text-[0.82rem] tracking-[0.01em] text-gold-strong" datetime={review.date}>{review.date}</time>
-              <div>
-                {review.subtitle && <h2 class="mb-[0.35rem] text-[1.38rem]">{review.subtitle}</h2>}
-                <p class="text-[0.9rem] leading-[1.85] text-ink-soft">{review.summary}</p>
+              <time class="pt-[0.2rem] font-mono text-[0.8rem] tabular-nums text-accent-strong" datetime={review.date}>{review.date}</time>
+              <div class="min-w-0">
+                {review.subtitle && <h2 class="mb-[0.35rem] text-[1.28rem] font-semibold">{review.subtitle}</h2>}
+                <p class="text-[0.88rem] leading-[1.85] text-ink-soft">{review.summary}</p>
                 <a
-                  class="mt-[0.55rem] inline-block text-[0.86rem] font-semibold whitespace-nowrap text-gold-strong no-underline hover:underline"
+                  class="mt-[0.5rem] inline-block text-[0.84rem] font-semibold whitespace-nowrap text-accent-strong no-underline hover:underline"
                   href={review.href}
                   aria-label={`查看 ${review.date} 的复盘`}
                 >
-                  查看全文 <span aria-hidden="true">→</span>
+                  查看全文
                 </a>
               </div>
             </li>

@@ -1180,7 +1180,7 @@ export default function WritingDesk() {
   return (
     <div className="wrap pt-8 max-md:pt-5">
       <nav className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8rem] text-muted" aria-label="面包屑">
-        <a className="text-muted no-underline hover:text-gold-strong" href={withBase('/')}>
+        <a className="text-muted no-underline hover:text-accent-strong" href={withBase('/')}>
           首页
         </a>
         <span aria-hidden="true">/</span>
@@ -1189,12 +1189,15 @@ export default function WritingDesk() {
         <span className="text-ink">{kindLabel}</span>
       </nav>
 
-      <header className="mb-5 flex flex-wrap items-start justify-between gap-4 border-b border-line-soft pb-4">
+      <header className="mb-5 flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
         <div className="min-w-0">
-          <p className="text-[0.72rem] leading-[1.5] font-bold tracking-[0.16em] text-gold-strong uppercase">写作台</p>
-          <h1 className="mt-1 mb-1 font-serif text-[clamp(1.9rem,4.6vw,2.5rem)] leading-tight">{kindLabel}</h1>
+          <p className="flex items-center gap-[0.5rem] text-[0.74rem] leading-[1.5] font-semibold tracking-[0.02em] text-accent-strong">
+            <span className="inline-block h-[2px] w-4 bg-ink" aria-hidden="true"></span>
+            写作台
+          </p>
+          <h1 className="mt-1 mb-1 font-sans text-[clamp(1.9rem,4.6vw,2.5rem)] leading-tight font-semibold">{kindLabel}</h1>
           <p className="text-[0.82rem] leading-[1.7] text-muted">
-            内容保存到 <code className="rounded bg-surface-soft px-1">content/</code>，以 Git 提交为准。输入的每一刻先写本机草稿，停笔约 30 秒或切走页面时自动保存。
+            内容保存到 <code className="rounded-[2px] bg-surface-soft px-1">content/</code>，以 Git 提交为准。输入的每一刻先写本机草稿，停笔约 30 秒或切走页面时自动保存。
           </p>
           {core?.path && (
             <p className="mt-1 font-mono text-[0.74rem] break-all text-faint">{core.path}</p>
@@ -1213,8 +1216,8 @@ export default function WritingDesk() {
       </header>
 
       {unsupported && (
-        <section className="rounded-card border border-line bg-surface p-5 shadow-card">
-          <h2 className="font-serif text-[1.35rem]">{unsupported}</h2>
+        <section className="rounded-card border border-line bg-surface p-5">
+          <h2 className="font-sans text-[1.35rem]">{unsupported}</h2>
           <p className="mt-2 text-[0.9rem] text-ink-soft">请从列表页的写作入口进入，或返回写作台。</p>
         </section>
       )}
@@ -1226,18 +1229,18 @@ export default function WritingDesk() {
       )}
 
       {!unsupported && !auth.loading && !auth.authenticated && !core && (
-        <section className="mx-auto max-w-[560px] rounded-card border border-line bg-surface p-5 shadow-card max-md:p-4">
-          <h2 className="font-serif text-[1.5rem]">登录后编辑</h2>
+        <section className="mx-auto max-w-[560px] rounded-card border border-line bg-surface p-5 max-md:p-4">
+          <h2 className="font-sans text-[1.5rem]">登录后编辑</h2>
           <p className="mt-1 text-[0.88rem] leading-[1.8] text-ink-soft">
             阅读始终公开。进入写作台、把保存写入仓库需要管理员口令；一个口令、没有账号体系。
           </p>
           {auth.error && (
-            <p className="mt-3 rounded-[10px] border border-line bg-surface-soft px-3 py-2 text-[0.85rem] text-ink-soft" role="alert">
+            <p className="mt-3 rounded-[2px] border border-line bg-surface-soft px-3 py-2 text-[0.85rem] text-ink-soft" role="alert">
               {auth.error}
             </p>
           )}
           {!auth.configured && (
-            <p className="mt-3 rounded-[10px] border border-line bg-surface-soft px-3 py-2 text-[0.85rem] text-ink-soft">
+            <p className="mt-3 rounded-[2px] border border-line bg-surface-soft px-3 py-2 text-[0.85rem] text-ink-soft">
               保存服务尚未配置：请在构建时设置 <code className="font-mono">PUBLIC_API_BASE</code> 为 Worker 的地址。
             </p>
           )}
@@ -1251,7 +1254,7 @@ export default function WritingDesk() {
             <label className="flex flex-col gap-1 text-[0.82rem] font-semibold text-ink-soft">
               管理员口令
               <input
-                className="min-h-11 rounded-[10px] border border-line bg-paper px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                className="min-h-11 rounded-[2px] border border-line bg-paper px-3 text-[0.95rem] text-ink outline-none focus:border-ink"
                 type="password"
                 autoComplete="current-password"
                 value={loginPassword}
@@ -1281,8 +1284,8 @@ export default function WritingDesk() {
       )}
 
       {!unsupported && initialized && !core && loadError && (
-        <section className="rounded-card border border-line bg-surface p-5 shadow-card">
-          <h2 className="font-serif text-[1.35rem]">暂时读不到这篇内容</h2>
+        <section className="rounded-card border border-line bg-surface p-5">
+          <h2 className="font-sans text-[1.35rem]">暂时读不到这篇内容</h2>
           <p className="mt-2 text-[0.9rem] text-ink-soft" role="alert">
             {loadError}
           </p>
@@ -1316,8 +1319,8 @@ export default function WritingDesk() {
       )}
 
       {acceptedRemoteDelete && core && (
-        <section className="rounded-card border border-line bg-surface p-5 shadow-card">
-          <h2 className="font-serif text-[1.4rem]">已接受远端删除</h2>
+        <section className="rounded-card border border-line bg-surface p-5">
+          <h2 className="font-sans text-[1.4rem]">已接受远端删除</h2>
           <p className="mt-2 text-[0.9rem] leading-[1.8] text-ink-soft">
             这篇文章在远端已被删除，本机当时的改动已另存为「本机副本」，可以在下方找回或载入。
           </p>
@@ -1340,8 +1343,8 @@ export default function WritingDesk() {
       )}
 
       {deleted && (
-        <section className="rounded-card border border-line bg-surface p-5 shadow-card">
-          <h2 className="font-serif text-[1.4rem]">已删除</h2>
+        <section className="rounded-card border border-line bg-surface p-5">
+          <h2 className="font-sans text-[1.4rem]">已删除</h2>
           <p className="mt-2 text-[0.9rem] leading-[1.8] text-ink-soft">
             已从仓库删除。站点发布通常需要几分钟；删除也会留在 Git 历史里，可在本机或 Git 里找回。对应的未提交本机草稿已清理，避免它把文章又带回来。
           </p>
@@ -1362,7 +1365,7 @@ export default function WritingDesk() {
 
       {!unsupported && core && !deleted && !acceptedRemoteDelete && (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-line bg-surface px-4 py-3 text-[0.84rem] text-ink-soft shadow-card">
+          <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-line bg-surface px-4 py-3 text-[0.84rem] text-ink-soft">
             <span role="status" aria-live="polite" data-editor-status>
               {statusBlock}
             </span>
@@ -1392,27 +1395,27 @@ export default function WritingDesk() {
           </div>
 
           {storageChecked && !storageOk && (
-            <p className="mb-4 rounded-[10px] border border-line bg-surface-soft px-3 py-2 text-[0.86rem] text-ink-soft" role="alert">
+            <p className="mb-4 rounded-[2px] border border-line bg-surface-soft px-3 py-2 text-[0.86rem] text-ink-soft" role="alert">
               本机草稿写入失败（浏览器禁用了 local storage 或存储已满）。现在只有当前页面里的内容；请不要刷新或关闭页面，先复制正文留底。
             </p>
           )}
           {error && (
-            <p className="mb-4 rounded-[10px] border border-line bg-surface-soft px-3 py-2 text-[0.86rem] text-ink-soft" role="alert">
+            <p className="mb-4 rounded-[2px] border border-line bg-surface-soft px-3 py-2 text-[0.86rem] text-ink-soft" role="alert">
               {error}
             </p>
           )}
           {notice && (
-            <p className="mb-4 rounded-[10px] border border-gold-line bg-gold-soft px-3 py-2 text-[0.86rem] text-gold-strong" role="status">
+            <p className="mb-4 rounded-[2px] border border-ink bg-accent-soft px-3 py-2 text-[0.86rem] text-accent-strong" role="status">
               {notice}
             </p>
           )}
           {draftNotice && (
-            <p className="mb-4 rounded-[10px] border border-line bg-surface-soft px-3 py-2 text-[0.86rem] text-ink-soft">
+            <p className="mb-4 rounded-[2px] border border-line bg-surface-soft px-3 py-2 text-[0.86rem] text-ink-soft">
               {draftNotice}
             </p>
           )}
           {catalogHasDate && core.kind === 'review' && core.mode === 'new' && (
-            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[10px] border border-gold-line bg-gold-soft px-3 py-2 text-[0.86rem] text-gold-strong">
+            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[2px] border border-ink bg-accent-soft px-3 py-2 text-[0.86rem] text-accent-strong">
               <span>这一天已经有一篇复盘。可以直接打开已有的一篇，避免新建重复日期。</span>
               <button
                 className="btn btn--outline btn--small min-h-11"
@@ -1432,7 +1435,7 @@ export default function WritingDesk() {
                     <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                       日期
                       <input
-                        className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                        className="min-h-11 rounded-[2px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-ink"
                         type="date"
                         value={core.form.date}
                         onChange={(event) => updateForm({ date: event.target.value })}
@@ -1442,7 +1445,7 @@ export default function WritingDesk() {
                   ) : (
                     <div className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                       日期
-                      <span className="flex min-h-11 items-center rounded-[10px] border border-line-soft bg-surface-soft px-3 font-mono text-[0.9rem]">
+                      <span className="flex min-h-11 items-center rounded-[2px] border border-line-soft bg-surface-soft px-3 font-mono text-[0.9rem]">
                         {pathParts.date ?? '—'}
                       </span>
                     </div>
@@ -1450,7 +1453,7 @@ export default function WritingDesk() {
                   <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                     副标题（可选）
                     <input
-                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      className="min-h-11 rounded-[2px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-ink"
                       type="text"
                       maxLength={200}
                       value={core.form.title}
@@ -1467,7 +1470,7 @@ export default function WritingDesk() {
                     <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                       日期
                       <input
-                        className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                        className="min-h-11 rounded-[2px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-ink"
                         type="date"
                         value={core.form.date}
                         onChange={(event) => updateForm({ date: event.target.value })}
@@ -1477,7 +1480,7 @@ export default function WritingDesk() {
                   ) : (
                     <div className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                       日期
-                      <span className="flex min-h-11 items-center rounded-[10px] border border-line-soft bg-surface-soft px-3 font-mono text-[0.9rem]">
+                      <span className="flex min-h-11 items-center rounded-[2px] border border-line-soft bg-surface-soft px-3 font-mono text-[0.9rem]">
                         {pathParts.date ?? '—'}
                       </span>
                     </div>
@@ -1485,7 +1488,7 @@ export default function WritingDesk() {
                   <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                     {core.mode === 'new' ? '标题（可选）' : '显示标题（可选，写入 frontmatter）'}
                     <input
-                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      className="min-h-11 rounded-[2px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-ink"
                       type="text"
                       maxLength={200}
                       value={core.form.title}
@@ -1505,7 +1508,7 @@ export default function WritingDesk() {
                   <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                     书名 *
                     <input
-                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      className="min-h-11 rounded-[2px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-ink"
                       type="text"
                       list="write-note-books"
                       maxLength={60}
@@ -1523,7 +1526,7 @@ export default function WritingDesk() {
                   <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                     篇名 *
                     <input
-                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      className="min-h-11 rounded-[2px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-ink"
                       type="text"
                       maxLength={60}
                       value={core.form.name}
@@ -1535,7 +1538,7 @@ export default function WritingDesk() {
                   <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                     作者（可选）
                     <input
-                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      className="min-h-11 rounded-[2px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-ink"
                       type="text"
                       maxLength={120}
                       value={core.form.author}
@@ -1545,7 +1548,7 @@ export default function WritingDesk() {
                   <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                     顺序前缀（可选，1–3 位数字）
                     <input
-                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      className="min-h-11 rounded-[2px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-ink"
                       type="text"
                       inputMode="numeric"
                       maxLength={3}
@@ -1557,7 +1560,7 @@ export default function WritingDesk() {
                   <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                     显示标题（可选）
                     <input
-                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      className="min-h-11 rounded-[2px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-ink"
                       type="text"
                       maxLength={200}
                       value={core.form.title}
@@ -1572,20 +1575,20 @@ export default function WritingDesk() {
                 <>
                   <div className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                     书名
-                    <span className="flex min-h-11 items-center rounded-[10px] border border-line-soft bg-surface-soft px-3 font-mono text-[0.9rem]">
+                    <span className="flex min-h-11 items-center rounded-[2px] border border-line-soft bg-surface-soft px-3 font-mono text-[0.9rem]">
                       {pathParts.book ?? '—'}
                     </span>
                   </div>
                   <div className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                     篇名
-                    <span className="flex min-h-11 items-center rounded-[10px] border border-line-soft bg-surface-soft px-3 font-mono text-[0.9rem]">
+                    <span className="flex min-h-11 items-center rounded-[2px] border border-line-soft bg-surface-soft px-3 font-mono text-[0.9rem]">
                       {pathParts.entry ?? '—'}
                     </span>
                   </div>
                   <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                     显示标题（可选）
                     <input
-                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      className="min-h-11 rounded-[2px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-ink"
                       type="text"
                       maxLength={200}
                       value={core.form.title}
@@ -1596,7 +1599,7 @@ export default function WritingDesk() {
                   <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                     作者（可选）
                     <input
-                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      className="min-h-11 rounded-[2px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-ink"
                       type="text"
                       maxLength={120}
                       value={core.form.author}
@@ -1612,7 +1615,7 @@ export default function WritingDesk() {
                     <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                       主题名 *
                       <input
-                        className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                        className="min-h-11 rounded-[2px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-ink"
                         type="text"
                         maxLength={60}
                         value={core.form.topic}
@@ -1624,7 +1627,7 @@ export default function WritingDesk() {
                   ) : (
                     <div className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                       主题
-                      <span className="flex min-h-11 items-center rounded-[10px] border border-line-soft bg-surface-soft px-3 font-mono text-[0.9rem]">
+                      <span className="flex min-h-11 items-center rounded-[2px] border border-line-soft bg-surface-soft px-3 font-mono text-[0.9rem]">
                         {pathParts.topic ?? '—'}
                       </span>
                     </div>
@@ -1632,7 +1635,7 @@ export default function WritingDesk() {
                   <label className="flex flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                     排序 order（可选，整数）
                     <input
-                      className="min-h-11 rounded-[10px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                      className="min-h-11 rounded-[2px] border border-line bg-surface px-3 text-[0.95rem] text-ink outline-none focus:border-ink"
                       type="text"
                       inputMode="numeric"
                       value={core.form.order}
@@ -1681,7 +1684,7 @@ export default function WritingDesk() {
                 <label className="flex min-w-0 flex-col gap-1 text-[0.8rem] font-semibold text-ink-soft">
                   Markdown 正文
                   <textarea
-                    className="min-h-[62vh] w-full resize-y rounded-card border border-line bg-surface p-4 font-mono text-[0.88rem] leading-[1.85] text-ink outline-none focus:border-gold"
+                    className="min-h-[62vh] w-full resize-y rounded-card border border-line bg-surface p-4 font-mono text-[0.88rem] leading-[1.85] text-ink outline-none focus:border-ink"
                     value={core.form.body}
                     onChange={(event) => updateForm({ body: event.target.value })}
                     spellCheck={false}
@@ -1724,9 +1727,9 @@ export default function WritingDesk() {
             </span>
           </div>
 
-          <div className="mt-6 rounded-card border border-line bg-surface p-4 shadow-card">
+          <div className="mt-6 rounded-card border border-line bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-serif text-[1.2rem]">本机副本</h2>
+              <h2 className="font-sans text-[1.2rem]">本机副本</h2>
               <span className="text-[0.75rem] text-faint">最多保留 {MAX_COPIES} 份；只在本机浏览器，不在云端备份里。</span>
             </div>
             {copies.length === 0 ? (
@@ -1738,7 +1741,7 @@ export default function WritingDesk() {
                 {copies.map((copy) => (
                   <li
                     key={copy.id}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[10px] border border-line-soft bg-surface-soft px-3 py-2"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[2px] border border-line-soft bg-surface-soft px-3 py-2"
                   >
                     <span className="text-[0.82rem] text-ink-soft">
                       {KIND_LABELS[copy.draft.kind]} · {copy.draft.path ?? '未命名草稿'} · {formatLocal(copy.savedAt)}
@@ -1770,8 +1773,8 @@ export default function WritingDesk() {
 
           {confirmDelete && (
             <div className="fixed inset-0 z-[150] grid place-items-center bg-overlay p-4" role="dialog" aria-modal="true" aria-labelledby="delete-title">
-              <div className="w-full max-w-[520px] rounded-card border border-line bg-surface p-5 shadow-card">
-                <h2 id="delete-title" className="font-serif text-[1.4rem]">
+              <div className="w-full max-w-[520px] rounded-card border border-line bg-surface p-5 shadow-[var(--shadow-float)]">
+                <h2 id="delete-title" className="font-sans text-[1.4rem]">
                   确认删除这篇？
                 </h2>
                 <p className="mt-2 font-mono text-[0.78rem] break-all text-muted">{core.path}</p>
@@ -1802,8 +1805,8 @@ export default function WritingDesk() {
 
           {conflict && conflictOpen && (
             <div className="fixed inset-0 z-[160] grid place-items-center bg-overlay p-4" role="dialog" aria-modal="true" aria-labelledby="conflict-title">
-              <div className="max-h-[90vh] w-full max-w-[640px] overflow-y-auto rounded-card border border-line bg-surface p-5 shadow-card">
-                <h2 id="conflict-title" className="font-serif text-[1.45rem]">
+              <div className="max-h-[90vh] w-full max-w-[640px] overflow-y-auto rounded-card border border-line bg-surface p-5 shadow-[var(--shadow-float)]">
+                <h2 id="conflict-title" className="font-sans text-[1.45rem]">
                   {conflict.reason === 'exists'
                     ? '这一天已经有复盘了'
                     : conflict.reason === 'deleted'
@@ -1830,7 +1833,7 @@ export default function WritingDesk() {
                   </p>
                 )}
                 {overwriteArmed && (
-                  <div className="mt-3 rounded-[10px] border border-gold-line bg-gold-soft px-3 py-2 text-[0.86rem] text-gold-strong" role="alert">
+                  <div className="mt-3 rounded-[2px] border border-ink bg-accent-soft px-3 py-2 text-[0.86rem] text-accent-strong" role="alert">
                     {conflict.action === 'delete'
                       ? `确认删除远端的新版本 ${conflict.path}？远端自你打开后发生的修改会被这次删除覆盖。`
                       : `确认用当前本机内容覆盖远端 ${conflict.path}？远端自你打开后的修改会被覆盖，旧版本仍可从 Git 历史找回。`}

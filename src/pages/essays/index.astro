@@ -25,20 +25,19 @@ const essays = getEssays();
 
     {
       essays.length > 0 ? (
-        <ul class="grid list-none gap-[0.72rem] p-0">
+        <ul class="list-none border-t border-line p-0">
           {essays.map((essay) => (
-            <li>
+            <li class="border-b border-line-soft">
               <a
-                class="flex flex-col gap-[0.38rem] rounded-card border border-line bg-surface px-[1.3rem] py-[1.15rem] no-underline shadow-card hover:-translate-y-0.5 hover:border-gold-line hover:text-ink"
+                class="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-5 px-1 py-[1.05rem] no-underline transition-colors hover:bg-surface hover:text-ink max-md:grid-cols-1 max-md:gap-y-[0.3rem]"
                 href={essay.href}
               >
-                <span class="font-mono text-[0.73rem] text-gold-strong"><time datetime={essay.date}>{essay.date}</time></span>
-                <h2 class="text-[1.38rem]">{essay.title || '随笔'}</h2>
-                <p class="text-[0.88rem] leading-[1.8] text-ink-soft">{essay.summary}</p>
-                <span
-                  class="mt-[0.4rem] inline-block text-[0.86rem] font-semibold whitespace-nowrap text-gold-strong no-underline hover:underline"
-                  aria-hidden="true">阅读全文 →</span
-                >
+                <span class="pt-[0.25rem] font-mono text-[0.76rem] tabular-nums text-accent-strong"><time datetime={essay.date}>{essay.date}</time></span>
+                <span class="min-w-0">
+                  <h2 class="text-[1.28rem] font-semibold">{essay.title || '随笔'}</h2>
+                  <p class="mt-[0.3rem] text-[0.86rem] leading-[1.8] text-ink-soft">{essay.summary}</p>
+                  <span class="mt-[0.45rem] inline-block text-[0.82rem] font-semibold text-accent-strong">阅读全文</span>
+                </span>
               </a>
             </li>
           ))}

@@ -24,7 +24,7 @@ test('右上角主题开关：白天 / 黑夜切换、刷新与跨页保持', as
   await expect(root).toHaveAttribute('data-theme', 'dark');
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   expect(await page.evaluate((key) => localStorage.getItem(key), THEME_KEY)).toBe('dark');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#12100c');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0e1116');
 
   const scheme = await page.evaluate(
     () => getComputedStyle(document.documentElement).colorScheme,
@@ -33,10 +33,10 @@ test('右上角主题开关：白天 / 黑夜切换、刷新与跨页保持', as
   // body 有 0.2s 的配色过渡，等过渡完成再断言最终颜色。
   await expect
     .poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
-    .toBe('rgb(18, 16, 12)');
+    .toBe('rgb(14, 17, 22)');
   await expect
     .poll(() => page.evaluate(() => getComputedStyle(document.body).color))
-    .toBe('rgb(242, 234, 220)');
+    .toBe('rgb(237, 239, 243)');
 
   // 太阳 / 月亮图标由 data-theme 控制，只显示当前模式对应图标。
   await expect(page.locator('.theme-toggle__sun')).toBeHidden();
@@ -57,7 +57,7 @@ test('右上角主题开关：白天 / 黑夜切换、刷新与跨页保持', as
   await expect(root).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('[data-theme-toggle]')).toHaveAttribute('aria-checked', 'false');
   expect(await page.evaluate((key) => localStorage.getItem(key), THEME_KEY)).toBe('light');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f2f1eb');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f3f4f6');
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });

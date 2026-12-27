@@ -154,7 +154,7 @@ describe('预览隔离文档', () => {
     const html = buildPreviewDocument('# 标题', 'dark');
     expect(html).toContain('<html lang="zh-CN" data-theme="dark">');
     expect(html).toContain('html[data-theme="dark"]');
-    expect(html).toContain('--page:#1d1a14');
+    expect(html).toContain('--page:#161a21');
     expect(html).toContain("script-src 'none'");
     expect(html).not.toContain('background:#fffdf8');
   });

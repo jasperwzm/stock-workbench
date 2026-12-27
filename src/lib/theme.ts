@@ -3,8 +3,8 @@
 export type Theme = 'light' | 'dark';
 
 export const THEME_KEY = 'stock-workbench:theme';
-export const THEME_LIGHT_COLOR = '#f2f1eb';
-export const THEME_DARK_COLOR = '#12100c';
+export const THEME_LIGHT_COLOR = '#f3f4f6';
+export const THEME_DARK_COLOR = '#0e1116';
 
 export function normalizeTheme(value: unknown): Theme | null {
   return value === 'light' || value === 'dark' ? value : null;
@@ -31,30 +31,30 @@ export interface ChartPalette {
 
 export const CHART_PALETTES: Record<Theme, ChartPalette> = {
   light: {
-    text: '#6f6554',
-    axis: '#b7ab97',
-    grid: '#ece4d4',
-    tooltipBg: 'rgba(29,27,23,.94)',
-    tooltipFg: '#f8f2e4',
-    surface: '#fffdf8',
-    up: '#b23a2b',
-    down: '#23774f',
-    seriesSh: '#8a6a2f',
-    seriesSz: '#4f6180',
-    seriesMixed: '#6e5a78',
+    text: '#5d6470',
+    axis: '#9aa1ad',
+    grid: '#e1e4e9',
+    tooltipBg: 'rgba(12,15,20,.94)',
+    tooltipFg: '#f6f7f9',
+    surface: '#fbfcfd',
+    up: '#ff0000',
+    down: '#008000',
+    seriesSh: '#101217',
+    seriesSz: '#5d6470',
+    seriesMixed: '#8a9099',
   },
   dark: {
-    text: '#b8ad9a',
-    axis: '#6d6252',
-    grid: '#322c23',
-    tooltipBg: 'rgba(244,236,223,.96)',
-    tooltipFg: '#1c1811',
-    surface: '#1d1a14',
-    up: '#e1695a',
-    down: '#5fae87',
-    seriesSh: '#d6b06a',
-    seriesSz: '#8aa4cc',
-    seriesMixed: '#b99bd0',
+    text: '#98a0ad',
+    axis: '#67707e',
+    grid: '#262d38',
+    tooltipBg: 'rgba(237,239,243,.96)',
+    tooltipFg: '#0e1116',
+    surface: '#161a21',
+    up: '#ff0000',
+    down: '#008000',
+    seriesSh: '#edeff3',
+    seriesSz: '#aeb4be',
+    seriesMixed: '#767d88',
   },
 };
 

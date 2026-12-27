@@ -32,9 +32,9 @@ describe('图表主题配色', () => {
       const palette: ChartPalette = chartPalette(theme);
       expect(palette).toBe(CHART_PALETTES[theme]);
       for (const value of Object.values(palette)) expect(value).toMatch(/^#|^rgba?\(/);
-      // 上涨用红、下跌用绿（A 股约定），指数系列用金 / 蓝 / 紫。
+      // 上涨用红、下跌用绿（A 股约定），指数系列用黑白灰单色。
       expect(palette.up).not.toBe(palette.down);
-      expect(palette.seriesSh).toBe(theme === 'light' ? '#8a6a2f' : '#d6b06a');
+      expect(palette.seriesSh).toBe(theme === 'light' ? '#101217' : '#edeff3');
       expect(palette.seriesSz).not.toBe(palette.down);
       expect(palette.seriesMixed).not.toBe(palette.down);
     }

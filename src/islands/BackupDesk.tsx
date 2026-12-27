@@ -268,7 +268,7 @@ export default function BackupDesk() {
     labelFor: (item: BackupListEntry) => string,
     testId: string,
   ) => (
-    <section className="rounded-card border border-line bg-surface px-5 pt-5 pb-3 shadow-card max-md:px-4" aria-label={title}>
+    <section className="rounded-card border border-line bg-surface px-5 pt-5 pb-3 max-md:px-4" aria-label={title}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line-soft pb-3">
         <h2 className="text-[1.3rem]">{title}</h2>
         <p className="text-[0.76rem] text-muted">{hint}</p>
@@ -336,18 +336,18 @@ export default function BackupDesk() {
       )}
 
       {!auth.loading && !auth.authenticated && (
-        <section className="mx-auto max-w-[560px] rounded-card border border-line bg-surface p-5 shadow-card max-md:p-4">
-          <h2 className="font-serif text-[1.5rem]">登录后查看数据与备份</h2>
+        <section className="mx-auto max-w-[560px] rounded-card border border-line bg-surface p-5 max-md:p-4">
+          <h2 className="font-sans text-[1.5rem]">登录后查看数据与备份</h2>
           <p className="mt-1 text-[0.88rem] leading-[1.8] text-ink-soft">
             阅读页面保持公开；备份状态、备份列表和下载都必须先输入管理员口令。
           </p>
           {auth.error && (
-            <p className="mt-3 rounded-[10px] border border-line bg-surface-soft px-3 py-2 text-[0.85rem] text-ink-soft" role="alert">
+            <p className="mt-3 rounded-[2px] border border-line bg-surface-soft px-3 py-2 text-[0.85rem] text-ink-soft" role="alert">
               {auth.error}
             </p>
           )}
           {!auth.configured && (
-            <p className="mt-3 rounded-[10px] border border-line bg-surface-soft px-3 py-2 text-[0.85rem] text-ink-soft">
+            <p className="mt-3 rounded-[2px] border border-line bg-surface-soft px-3 py-2 text-[0.85rem] text-ink-soft">
               保存服务尚未配置：请在构建时设置 <code className="font-mono">PUBLIC_API_BASE</code> 为 Worker 的地址。
             </p>
           )}
@@ -361,7 +361,7 @@ export default function BackupDesk() {
             <label className="flex flex-col gap-1 text-[0.82rem] font-semibold text-ink-soft">
               管理员口令
               <input
-                className="min-h-11 rounded-[10px] border border-line bg-paper px-3 text-[0.95rem] text-ink outline-none focus:border-gold"
+                className="min-h-11 rounded-[2px] border border-line bg-paper px-3 text-[0.95rem] text-ink outline-none focus:border-ink"
                 type="password"
                 autoComplete="current-password"
                 value={loginPassword}
@@ -392,8 +392,8 @@ export default function BackupDesk() {
       )}
 
       {auth.authenticated && !loading && loadError && !data && (
-        <section className="rounded-card border border-line bg-surface p-5 shadow-card">
-          <h2 className="font-serif text-[1.35rem]">暂时读不到备份状态</h2>
+        <section className="rounded-card border border-line bg-surface p-5">
+          <h2 className="font-sans text-[1.35rem]">暂时读不到备份状态</h2>
           <p className="mt-2 text-[0.9rem] text-ink-soft" role="alert">
             {loadError}
           </p>
@@ -406,20 +406,20 @@ export default function BackupDesk() {
       {auth.authenticated && data && (
         <div className="flex flex-col gap-[0.9rem]">
           {loadError && (
-            <p className="rounded-[12px] border border-line bg-surface-soft px-4 py-3 text-[0.86rem] text-ink-soft" role="alert">
+            <p className="rounded-[2px] border border-line bg-surface-soft px-4 py-3 text-[0.86rem] text-ink-soft" role="alert">
               刷新失败：{loadError}（下面仍是上次读取的数据）
             </p>
           )}
 
           <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] gap-[0.9rem] max-tab:grid-cols-1">
             <section
-              className={`rounded-card border bg-surface px-5 pt-5 pb-4 shadow-card max-md:px-4 ${
+              className={`rounded-card border bg-surface px-5 pt-5 pb-4 max-md:px-4 ${
                 latest && !latestOk ? 'border-danger-border' : 'border-line'
               }`}
               aria-label="最近一次备份结果"
               data-testid="backup-latest"
             >
-              <p className="text-[0.72rem] leading-[1.5] font-bold tracking-[0.16em] text-gold-strong uppercase">最近一次备份</p>
+              <p className="text-[0.72rem] leading-[1.5] font-bold tracking-[0.02em] text-accent-strong">最近一次备份</p>
               {!latest ? (
                 <>
                   <h2 className="mt-1 text-[1.45rem]">还没有备份记录</h2>
@@ -474,13 +474,13 @@ export default function BackupDesk() {
             </section>
 
             <section
-              className={`rounded-card border px-5 pt-5 pb-4 shadow-card max-md:px-4 ${
-                data.monthlyDownload.downloaded ? 'border-line bg-surface' : 'border-gold-line bg-surface-gold'
+              className={`rounded-card border px-5 pt-5 pb-4 max-md:px-4 ${
+                data.monthlyDownload.downloaded ? 'border-line bg-surface' : 'border-ink bg-surface-accent'
               }`}
               aria-label="每月本机下载提示"
               data-testid="backup-monthly-reminder"
             >
-              <p className="text-[0.72rem] leading-[1.5] font-bold tracking-[0.16em] text-gold-strong uppercase">
+              <p className="text-[0.72rem] leading-[1.5] font-bold tracking-[0.02em] text-accent-strong">
                 每月本机下载
               </p>
               <h2 className="mt-1 text-[1.45rem]">
@@ -518,12 +518,12 @@ export default function BackupDesk() {
           </div>
 
           {downloadError && (
-            <p className="rounded-[12px] border border-line bg-surface-soft px-4 py-3 text-[0.86rem] text-ink-soft" role="alert">
+            <p className="rounded-[2px] border border-line bg-surface-soft px-4 py-3 text-[0.86rem] text-ink-soft" role="alert">
               {downloadError}
             </p>
           )}
           {downloadNotice && (
-            <p className="rounded-[12px] border border-line bg-surface-soft px-4 py-3 text-[0.86rem] text-ink-soft" role="status">
+            <p className="rounded-[2px] border border-line bg-surface-soft px-4 py-3 text-[0.86rem] text-ink-soft" role="status">
               {downloadNotice}
             </p>
           )}

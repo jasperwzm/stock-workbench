@@ -15,30 +15,34 @@ import manifest from '../../../data/snapshots/manifest.json';
       title="市场环境"
       lead="九个面板，固定顺序、各自成页。先看市场情绪的温度，再看估值、板块与市场宽度 —— 每个面板都写清它准备看什么、数据从哪来、截止到哪一天。"
     >
-      <p class="mt-[0.9rem] text-[0.82rem] tracking-[0.01em] text-muted">数据截止 {manifest.dataCutoff} · {LIVE_PANELS.length} 个已上数据 · {PLACEHOLDER_PANELS.length} 个说明占位</p>
+      <p class="mt-[0.9rem] text-[0.82rem] tracking-[0.01em] text-muted">
+        数据截止 <span class="font-mono tabular-nums">{manifest.dataCutoff}</span> · {LIVE_PANELS.length} 个已上数据 · {PLACEHOLDER_PANELS.length} 个说明占位
+      </p>
     </PageIntro>
 
-    <div class="grid grid-cols-3 gap-[0.8rem] max-desk:grid-cols-2 max-md:grid-cols-1">
+    <div class="border-t border-line">
       {
         MARKET_PANELS.map((panel) => (
           <a
             class:list={[
-              'panel-card flex min-h-[196px] flex-col rounded-card border bg-surface px-[1.25rem] pt-[1.2rem] pb-[1.05rem] text-ink no-underline shadow-card transition-[transform,border-color] duration-[0.16s] ease-[ease] hover:-translate-y-[3px] hover:border-gold-line hover:text-ink max-md:min-h-[156px]',
-              panel.status === 'live'
-                ? 'border-gold-line bg-[linear-gradient(150deg,var(--surface)_60%,var(--surface-gold))]'
-                : 'border-line',
+              'panel-card group grid grid-cols-[2.8rem_minmax(0,1fr)_auto] items-baseline gap-x-4 border-b border-line-soft border-l-2 py-[1rem] pr-2 pl-3 text-ink no-underline transition-colors hover:bg-surface hover:text-ink max-md:grid-cols-[2rem_minmax(0,1fr)] max-md:gap-x-3 max-md:pl-2',
+              panel.status === 'live' ? 'border-l-ink bg-surface' : 'border-l-transparent',
             ]}
             href={withBase(`/market/${panel.slug}/`)}
           >
-            <span class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[0.76rem] tracking-[0.02em] text-gold" aria-hidden="true">{String(panel.order).padStart(2, '0')}</span>
+            <span class="font-mono text-[0.78rem] tabular-nums text-accent-strong" aria-hidden="true">
+              {String(panel.order).padStart(2, '0')}
+            </span>
+            <span class="min-w-0">
+              <span class="panel-card__name block font-sans text-[1.2rem] leading-snug font-semibold">{panel.name}</span>
+              <span class="mt-1 block text-[0.83rem] leading-[1.75] text-ink-soft">{panel.tagline}</span>
+            </span>
+            <span class="flex items-center gap-3 pt-1">
               <span class:list={['tag', panel.status === 'live' ? 'tag--live' : 'tag--placeholder']}>
                 {panel.statusLabel}
               </span>
+              <span class="text-[0.74rem] text-muted group-hover:text-accent-strong max-md:hidden" aria-hidden="true">查看</span>
             </span>
-            <span class="panel-card__name mt-[1.15rem] font-serif text-[1.55rem]">{panel.name}</span>
-            <span class="mt-[0.35rem] text-[0.84rem] leading-[1.8] text-ink-soft">{panel.tagline}</span>
-            <span class="mt-auto pt-4 text-[0.78rem] font-semibold text-gold-strong" aria-hidden="true">查看面板 →</span>
           </a>
         ))
       }

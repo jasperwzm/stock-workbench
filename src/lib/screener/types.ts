@@ -15,11 +15,11 @@ export const INDEX_META: Record<
   IndexId,
   { name: string; shortName: string; color: string }
 > = {
-  sh: { name: '上证指数', shortName: '上证', color: '#8a6a2f' },
-  sz: { name: '创业板指', shortName: '创业板', color: '#4f6180' },
+  sh: { name: '上证指数', shortName: '上证', color: '#101217' },
+  sz: { name: '创业板指', shortName: '创业板', color: '#5d6470' },
 };
 
-export const MIXED_META = { name: '混合条件', shortName: '混合', color: '#6e5a78' };
+export const MIXED_META = { name: '混合条件', shortName: '混合', color: '#8a9099' };
 
 export const INDEX_ORDER: IndexId[] = ['sh', 'sz'];
 

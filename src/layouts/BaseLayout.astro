@@ -22,7 +22,7 @@ const pageTitle = title ? `${title} · ${SITE.name}` : SITE.name;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f2f1eb" />
+    <meta name="theme-color" content="#f3f4f6" />
     <script is:inline src={withBase('/theme-init.js')}></script>
     <meta name="description" content={description} />
     <meta property="og:title" content={pageTitle} />
@@ -35,7 +35,7 @@ const pageTitle = title ? `${title} · ${SITE.name}` : SITE.name;
   </head>
   <body class={bodyClass}>
     <a
-      class="absolute -top-12 left-4 z-[200] rounded-b-[10px] bg-inverse px-4 py-[0.55rem] text-on-inverse no-underline focus:top-0 focus:text-on-inverse"
+      class="absolute -top-12 left-4 z-[200] rounded-b-[2px] bg-inverse px-4 py-[0.55rem] text-on-inverse no-underline focus:top-0 focus:text-on-inverse"
       href="#main">跳到正文</a
     >
     <SiteHeader />
