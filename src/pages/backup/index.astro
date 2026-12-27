@@ -1,0 +1,20 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageIntro from '../../components/PageIntro.astro';
+import BackupDesk from '../../islands/BackupDesk';
+---
+
+<BaseLayout title="数据与备份" description="登录后查看最近备份状态、下载 content / D1 / 月全量备份，并提示本月是否已下载到本机。">
+  <div class="wrap pt-8 max-md:pt-5">
+    <PageIntro
+      eyebrow="管理 · 数据与备份"
+      title="数据与备份"
+      lead="自动备份把已提交的内容、数据与 D1 配置放进 R2；这里查看最近一次备份结果，下载每日或月度备份。备份详情与下载都需要先登录，恢复仍走 GitHub Actions 手动工作流。"
+    >
+      <p class="mt-[0.9rem] text-[0.82rem] tracking-[0.01em] text-muted">
+        保留策略：content 日备 30 份 · D1 日备 30 份 · 月全量包 12 份；只留在浏览器、未提交到 Git 的草稿不在备份范围。
+      </p>
+    </PageIntro>
+    <BackupDesk client:load />
+  </div>
+</BaseLayout>

@@ -23,6 +23,12 @@ database_name = "stock-workbench"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
+# 2D-1：备份对象（content / D1 导出 / 月全量包 / status/latest.json）存 R2。
+# 部署前先在 Cloudflare 建好同名桶；R2 私有不公开，下载只走登录保护的 Worker 接口。
+[[r2_buckets]]
+binding = "BACKUPS"
+bucket_name = "stock-workbench-backups"
+
 [vars]
 GITHUB_OWNER = "jasperwzm"
 GITHUB_REPO = "stock-workbench"

@@ -1,0 +1,2 @@
+# 备份脚本仅在 GitHub Actions 里安装；本地离线测试不依赖 boto3（由 fake store 覆盖）。
+boto3>=1.34,<2

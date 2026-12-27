@@ -1,0 +1,114 @@
+name: Backup Data to R2
+
+# 每天 03:00 Asia/Shanghai（前一天 19:00 UTC）自动备份：
+# - content/ + 配置元数据日备 / D1 导出日备，各保留 30 份；
+# - 每月全量恢复包（按 YYYY-MM 覆盖同一对象），保留 12 份；
+# - 备份状态写 R2 status/latest.json，供登录后的「数据与备份」页读取。
+# 任一上传 / D1 导出失败：工作流失败（GitHub 自动邮件通知），不把失败当成功；
+# 失败时不上传新状态成功结果，尝试写 ok=false 状态并保留旧备份，不执行清理。
+on:
+  schedule:
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+    inputs:
+      date:
+        description: '可选：指定备份日期 YYYY-MM-DD（调试 / 补跑；默认 Asia/Shanghai 当天）'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BACKUP_DATE_INPUT: ${{ inputs.date }}
+      D1_FILE: ${{ runner.temp }}/d1-export.sql
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Resolve backup date
+        id: date
+        run: |
+          set -euo pipefail
+          date="$BACKUP_DATE_INPUT"
+          if [ -z "$date" ]; then
+            date="$(TZ=Asia/Shanghai date +%F)"
+          fi
+          python3 -c 'import datetime, sys; datetime.date.fromisoformat(sys.argv[1])' "$date"
+          echo "date=$date" >> "$GITHUB_OUTPUT"
+          echo "备份日期: $date"
+
+      - name: Install backup script dependencies
+        run: python3 -m pip install -r scripts/requirements.txt
+
+      - name: Run offline tests
+        run: python3 -m unittest discover -s tests/python
+
+      - name: Install pnpm dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Export D1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          pnpm exec wrangler d1 export stock-workbench \
+            --remote \
+            --config workers/wrangler.toml \
+            --output "$D1_FILE"
+
+      - name: Upload backups and enforce retention
+        env:
+          BACKUP_DATE: ${{ steps.date.outputs.date }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+        run: |
+          set -euo pipefail
+          python3 -m scripts.backup.run_backup \
+            --date "$BACKUP_DATE" \
+            --d1-file "$D1_FILE"
+
+      - name: Record backup failure status
+        if: failure()
+        env:
+          BACKUP_DATE: ${{ steps.date.outputs.date || env.BACKUP_DATE_INPUT }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+        run: |
+          set -u
+          if [ -z "${BACKUP_DATE:-}" ]; then
+            BACKUP_DATE="$(TZ=Asia/Shanghai date +%F)"
+          fi
+          python3 -m scripts.backup.run_backup \
+            --date "$BACKUP_DATE" \
+            --fail-status "备份工作流在执行完成前失败；请查看 Actions 日志。旧备份未被覆盖。"

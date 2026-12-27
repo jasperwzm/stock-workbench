@@ -4,6 +4,7 @@ import { cleanupSessions } from './auth';
 import { isDataCron, runDataCron } from './data-cron';
 import { handleLogin, handleLogout, handleMe } from './routes/auth';
 import { handleGetViews, handleSyncViews } from './routes/views';
+import { handleBackupDownload, handleBackupStatus } from './routes/backup';
 import {
   handleBookshelfSave,
   handleContentCatalog,
@@ -47,6 +48,8 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (request.method === 'PUT') return handleBookshelfSave(request, env);
     throw new ApiError(405, 'method_not_allowed', '该接口不支持这个请求方法');
   }
+  if (path === '/api/backup/status') return handleBackupStatus(request, env);
+  if (path === '/api/backup/download') return handleBackupDownload(request, env);
 
   return errorResponse(404, 'not_found', '接口不存在');
 }

@@ -17,6 +17,7 @@ const PATHS = [
   '/essays/2026-12-25-%E6%85%A2%E6%85%A2%E6%9D%A5/',
   '/strategy/stronger/',
   '/tools/screener/',
+  '/backup/',
 ];
 
 test('关键页面在 320 / 375 / 768 / 1024 / 1440 宽度下都没有横向溢出', async ({ page }) => {
