@@ -281,18 +281,58 @@ test('九个面板可打开 · 情绪面板有数据与范围切换（验收 4�
   }
 });
 
-test('恐贪指数：每日历史曲线加载、范围切换与口径说明', async ({ page }) => {
+test('恐贪指数：每日历史曲线加载、范围切换与缩放交互', async ({ page }) => {
   await page.goto(`${BASE}/market/fear-greed/`, { waitUntil: 'networkidle' });
   await expect(page.locator('.echart')).toHaveCount(1);
   await expect(page.locator('.echart')).toHaveAttribute('aria-label', /每日恐贪指数历史曲线（近 1 年）/);
   await expect(page.locator('.sentiment-range__hint')).toContainText(`截至 ${CUTOFF}`);
   await expect(page.locator('.sentiment-range__hint')).toContainText('个交易日');
+  await page.locator('.echart').scrollIntoViewIfNeeded();
+  await expect(page.locator('.echart canvas').first()).toBeVisible();
+
+  const countFromHint = async () => {
+    const text = await page.locator('.sentiment-range__hint').innerText();
+    return Number(text.match(/(\d+)\s*个交易日/)?.[1] ?? 0);
+  };
+  const initialCount = await countFromHint();
+  expect(initialCount).toBeGreaterThan(0);
+
+  // 放大 → 自定义区间；回到最新 → 保持缩放并跳到截止日。
+  await page.getByRole('button', { name: '放大', exact: true }).click();
+  await expect.poll(countFromHint).toBeLessThan(initialCount);
+  await expect(page.locator('.echart')).toHaveAttribute('aria-label', /自定义区间/);
+  await expect(page.getByRole('button', { name: '回到最新', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: '回到最新', exact: true }).click();
+  await expect(page.locator('.echart')).toHaveAttribute('aria-label', new RegExp(CUTOFF));
+  await expect(page.getByRole('button', { name: '回到最新', exact: true })).toBeDisabled();
 
   await page.getByRole('button', { name: '近 3 年' }).click();
   await expect(page.locator('.echart')).toHaveAttribute('aria-label', /近 3 年/);
   await page.getByRole('button', { name: '全部' }).click();
   await expect(page.locator('.echart')).toHaveAttribute('aria-label', /全部/);
   await expect(page.locator('.sentiment-range__hint')).toContainText('全部数据');
+  const allCount = await countFromHint();
+
+  // 鼠标滚轮直接缩放时间轴，不再停留在预设区间。
+  const box = await page.locator('.echart').boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(box!.x + box!.width * 0.5, box!.y + 140);
+  await page.mouse.wheel(0, -600);
+  await expect.poll(countFromHint).toBeLessThan(allCount);
+  await expect(page.locator('.echart')).toHaveAttribute('aria-label', /自定义区间/);
+
+  // 按住图表左右拖动，时间窗口平移可查看更早历史。
+  const beforeDrag = await page.locator('.echart').getAttribute('aria-label');
+  const canvasBox = await page.locator('.echart canvas').first().boundingBox();
+  expect(canvasBox).not.toBeNull();
+  const dragY = canvasBox!.y + Math.min(140, canvasBox!.height * 0.4);
+  await page.mouse.move(canvasBox!.x + canvasBox!.width * 0.5, dragY);
+  await page.mouse.down();
+  await page.mouse.move(canvasBox!.x + canvasBox!.width * 0.5 + 120, dragY, { steps: 6 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => page.locator('.echart').getAttribute('aria-label'))
+    .not.toBe(beforeDrag);
 
   await expect(page.getByText('每个交易日只有一个盘后读数', { exact: false })).toBeVisible();
 });
