@@ -8,7 +8,7 @@
 规则：
 - 四项数据（上证 / 创业板日线、市场广度、自建情绪指数）全部抓取 / 计算并校验通过才写文件；
   任一失败不覆盖任何旧快照，退出码 1（原始响应仍按 --raw-dir 留档便于排查）。
-- 自建情绪指数不依赖外部接口，由当日上证日线与市场广度快照按固定口径计算（见 fear_greed.py）。
+- 自建情绪指数不依赖外部接口，由上证日线与市场广度快照按固定口径计算最新值与每日历史（见 fear_greed.py）。
 - 16:30 档（--slot 1630）允许上游尚未发布当日数据：该数据集保持旧值、退出码 0，
   提醒 18:30 再补；18:30 档（默认）仍未发布视为失败，退出码 1。
 - 重复运行同一天幂等：已有当日数据或校验后无新增时不重写文件。
@@ -177,14 +177,17 @@ def _build_manifest(
     files.append(entry)
 
     fear = snapshots["fear-greed"]
+    fear_history = fear.get("history") or [[fear["date"], fear["value"]]]
     entry = base_fields(FEAR_GREED_PATH)
     entry.update(
         {
             "path": FEAR_GREED_PATH,
-            "kind": "fear-greed-latest",
+            "kind": "fear-greed-daily",
             "name": "A 股情绪指数（自建口径）",
             "date": fear["date"],
-            "rowCount": 1,
+            "start": fear_history[0][0],
+            "end": fear_history[-1][0],
+            "rowCount": len(fear_history),
             "source": fear.get("source") or entry.get("source"),
             "asOf": fear.get("asOf") or fear["date"],
             "fetchedAt": fear.get("fetchedAt") or entry.get("fetchedAt") or manifest.get("generatedAt"),
@@ -462,6 +465,7 @@ def run_update(
                 components=computed["components"],
                 method=computed["method"],
                 note=computed["note"],
+                history=computed["history"],
             )
             fear_payload = merged
             fear_changed = changed

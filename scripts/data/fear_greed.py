@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import math
+from bisect import bisect_left, bisect_right, insort
 from typing import Any, Dict, List, Sequence, Tuple
 
 from .validate import ValidationError
@@ -145,6 +146,50 @@ def _aligned_factor_rows(
     return result
 
 
+def _rolling_percentiles(values: Sequence[float], lookback: int = LOOKBACK_TRADING_DAYS) -> List[float]:
+    """对序列逐日计算近 lookback 个交易日窗口内的百分位（0–100）。"""
+    if lookback <= 0 or not values:
+        return []
+    window: List[float] = []
+    scores: List[float] = []
+    for pos, current in enumerate(values):
+        if pos >= lookback:
+            old = values[pos - lookback]
+            remove_at = bisect_left(window, old)
+            if remove_at < len(window) and window[remove_at] == old:
+                window.pop(remove_at)
+        insort(window, current)
+        less = bisect_left(window, current)
+        right = bisect_right(window, current)
+        equal = right - less
+        scores.append((less + 0.5 * equal) / len(window) * 100.0)
+    return scores
+
+
+def _history_rows(factor_rows: Sequence[Tuple[str, Dict[str, float]]]) -> List[List[Any]]:
+    percentiles: Dict[str, List[float]] = {}
+    for key, _, _ in FACTORS:
+        values = [row[1][key] for row in factor_rows]
+        percentiles[key] = _rolling_percentiles(values, LOOKBACK_TRADING_DAYS)
+    history: List[List[Any]] = []
+    for pos, (row_date, _) in enumerate(factor_rows):
+        total = 0.0
+        for key, _, weight in FACTORS:
+            total += percentiles[key][pos] * weight
+        history.append([row_date, round(total, 1)])
+    return history
+
+
+def compute_fear_greed_history(
+    index_payload: Dict[str, Any],
+    breadth_payload: Dict[str, Any],
+    *,
+    date: str,
+) -> List[List[Any]]:
+    """按同一口径回算截至 date 的每日 A 股情绪指数序列。"""
+    return _history_rows(_aligned_factor_rows(index_payload, breadth_payload, date))
+
+
 def compute_fear_greed(
     index_payload: Dict[str, Any],
     breadth_payload: Dict[str, Any],
@@ -152,8 +197,9 @@ def compute_fear_greed(
     date: str,
     fetched_at: str,
 ) -> Dict[str, Any]:
-    """按自建口径计算某一交易日的 A 股情绪指数快照候选。"""
+    """按自建口径计算某一交易日的 A 股情绪指数快照候选（含每日历史序列）。"""
     factor_rows = _aligned_factor_rows(index_payload, breadth_payload, date)
+    history = _history_rows(factor_rows)
     lookback = factor_rows[-LOOKBACK_TRADING_DAYS:]
     current = factor_rows[-1][1]
 
@@ -186,4 +232,5 @@ def compute_fear_greed(
         "note": NOTE,
         "method": METHOD,
         "components": components,
+        "history": history,
     }

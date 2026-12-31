@@ -333,6 +333,28 @@ def _validate_method(method: Any) -> None:
         raise ValidationError("恐贪快照 method 权重合计必须为 1")
 
 
+def _validate_history_rows(history: Any) -> List[List[Any]]:
+    if not isinstance(history, list) or not history:
+        raise ValidationError("恐贪快照 history 必须是非空数组")
+    rows: List[List[Any]] = []
+    previous = ""
+    for row in history:
+        if not isinstance(row, list) or len(row) != 2:
+            raise ValidationError("恐贪快照 history 行必须为 [date, value]")
+        try:
+            date = parse_date(row[0])
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
+        value = row[1]
+        if not _is_number(value) or not 0 <= float(value) <= 100:
+            raise ValidationError(f"恐贪快照 history {date} 读数超出 0–100: {value!r}")
+        if date <= previous:
+            raise ValidationError(f"恐贪快照 history 日期非严格递增: {previous} -> {date}")
+        previous = date
+        rows.append([date, round(float(value), 2)])
+    return rows
+
+
 def validate_fear_greed_snapshot(payload: Any) -> None:
     if not isinstance(payload, dict):
         raise ValidationError("恐贪快照不是对象")
@@ -342,7 +364,7 @@ def validate_fear_greed_snapshot(payload: Any) -> None:
     if not _is_number(value) or not 0 <= float(value) <= 100:
         raise ValidationError(f"恐贪读数超出 0–100: {value!r}")
     try:
-        parse_date(payload.get("date"))
+        date = parse_date(payload.get("date"))
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
     status = payload.get("status")
@@ -355,6 +377,11 @@ def validate_fear_greed_snapshot(payload: Any) -> None:
         _validate_components(payload.get("components"))
     if "method" in payload:
         _validate_method(payload.get("method"))
+    history = _validate_history_rows(payload.get("history"))
+    if history[-1][0] != date:
+        raise ValidationError(f"恐贪快照 history 最后日期 {history[-1][0]} 与 date {date} 不一致")
+    if abs(history[-1][1] - float(value)) > 1e-6:
+        raise ValidationError(f"恐贪快照 history 最后读数 {history[-1][1]} 与 value {value} 不一致")
 
 
 def merge_fear_greed(
@@ -370,6 +397,7 @@ def merge_fear_greed(
     components: Optional[List[Dict[str, Any]]] = None,
     method: Optional[Dict[str, Any]] = None,
     note: Optional[str] = None,
+    history: Optional[List[List[Any]]] = None,
 ) -> Tuple[Dict[str, Any], bool]:
     validate_fear_greed_snapshot(existing)
     try:
@@ -388,6 +416,31 @@ def merge_fear_greed(
     existing_date = str(existing["date"])
     if date < existing_date:
         raise ValidationError(f"恐贪上游日期 {date} 早于现有快照 {existing_date}")
+
+    existing_history = _validate_history_rows(existing.get("history"))
+    if history is None:
+        if date > existing_date:
+            raise ValidationError("恐贪快照更新到新交易日时必须提供 history")
+        merged_history = existing_history
+    else:
+        incoming_history = _validate_history_rows(history)
+        if incoming_history[-1][0] != date:
+            raise ValidationError(f"恐贪快照 history 最后日期 {incoming_history[-1][0]} 与 date {date} 不一致")
+        if abs(incoming_history[-1][1] - round(float(value), 2)) > 1e-6:
+            raise ValidationError("恐贪快照 history 最后一行与最新值不一致")
+        if date == existing_date:
+            if len(incoming_history) != len(existing_history):
+                raise ValidationError("恐贪快照同日更新 history 行数不一致")
+            if incoming_history[:-1] != existing_history[:-1]:
+                raise ValidationError("恐贪快照 history 与现有快照不一致，拒绝重写历史")
+            merged_history = incoming_history
+        else:
+            if len(incoming_history) <= len(existing_history):
+                raise ValidationError("恐贪快照 history 缺少新交易日")
+            if incoming_history[: len(existing_history)] != existing_history:
+                raise ValidationError("恐贪快照 history 与现有快照不一致，拒绝重写历史")
+            merged_history = incoming_history
+
     if (
         date == existing_date
         and abs(float(existing["value"]) - float(value)) < 1e-9
@@ -395,6 +448,7 @@ def merge_fear_greed(
         and existing.get("source") == source
         and (components is None or existing.get("components") == components)
         and (method is None or existing.get("method") == method)
+        and (history is None or merged_history == existing_history)
     ):
         return existing, False
 
@@ -415,5 +469,6 @@ def merge_fear_greed(
         merged["method"] = copy.deepcopy(method)
     if note is not None:
         merged["note"] = note
+    merged["history"] = copy.deepcopy(merged_history)
     validate_fear_greed_snapshot(merged)
     return merged, True

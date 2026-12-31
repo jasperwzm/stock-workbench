@@ -5,6 +5,7 @@ import PageIntro from '../../components/PageIntro.astro';
 import DataNotes from '../../components/DataNotes.astro';
 import PanelSwitcher from '../../components/PanelSwitcher.astro';
 import SentimentCharts from '../../islands/SentimentCharts';
+import FearGreedChart from '../../islands/FearGreedChart';
 import { MARKET_PANELS } from '../../lib/market-panels';
 import { fmtCount, latestSentiment, limitRatioLabel, parseSentimentRows } from '../../lib/sentiment';
 import manifest from '../../../data/snapshots/manifest.json';
@@ -63,7 +64,7 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
         <section class="mt-[2.3rem]" aria-labelledby="fear-live-title">
           <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
             <h2 id="fear-live-title" class="text-[1.35rem]">最新读数</h2>
-            <p class="text-[0.82rem] text-muted">只做最新值快照</p>
+            <p class="text-[0.82rem] text-muted">最新交易日 · 盘后日频</p>
           </div>
           <div class="grid grid-cols-[290px_minmax(0,1fr)] items-center gap-8 border border-line bg-surface px-6 py-5 max-md:grid-cols-1 max-md:gap-5 max-md:px-4 max-md:py-4">
             <div>
@@ -97,10 +98,22 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
                   <span class="text-down">0 · 恐惧</span><span>50</span><span class="text-up">贪婪 · 100</span>
                 </div>
               </div>
-              <p class="mt-[0.7rem] text-[0.78rem] leading-[1.8] text-ink-soft">数值越高越贪婪，越低越恐惧。一期只看最新值，没有历史曲线。</p>
+              <p class="mt-[0.7rem] text-[0.78rem] leading-[1.8] text-ink-soft">数值越高越贪婪，越低越恐惧。下方为每日历史走势图，可切换近 1 年 / 近 3 年 / 全部。</p>
             </div>
           </div>
           <p class="mt-[0.9rem] text-[0.74rem] leading-[1.75] text-faint">来源：{fearGreed.source} · 数据日期：{fearGreed.date} · 自建口径，与外部恐贪指数数值不可直接比较。</p>
+        </section>
+      )
+    }
+
+    {
+      panel.slug === 'fear-greed' && (
+        <section class="mt-[2.3rem]" aria-labelledby="fear-history-title">
+          <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
+            <h2 id="fear-history-title" class="text-[1.35rem]">每日恐贪指数</h2>
+            <p class="text-[0.82rem] text-muted">历史走势 · 盘后日频</p>
+          </div>
+          <FearGreedChart client:load cutoff={fearGreed.date} />
         </section>
       )
     }

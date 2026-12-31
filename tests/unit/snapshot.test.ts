@@ -109,6 +109,16 @@ describe('数据快照', () => {
     expect(fearGreed.components.reduce((sum, item) => sum + item.weight, 0)).toBeCloseTo(1);
     const weighted = fearGreed.components.reduce((sum, item) => sum + item.weight * item.score, 0);
     expect(Math.abs(fearGreed.value - weighted)).toBeLessThanOrEqual(0.1);
-    expect(Object.keys(fearGreed)).not.toContain('history');
+    const history = fearGreed.history as Array<[string, number]>;
+    expect(history.length).toBeGreaterThanOrEqual(4000);
+    expect(history[0][0]).toBe('2010-04-02');
+    expect(history[history.length - 1]).toEqual([cutoff, fearGreed.value]);
+    expect(history.every((row) => row[1] >= 0 && row[1] <= 100)).toBe(true);
+    expect(history.every((row, i) => i === 0 || history[i - 1][0] < row[0])).toBe(true);
+    const manifestEntry = manifest.files.find((file) => file.path === 'fear-greed.json');
+    expect(manifestEntry?.kind).toBe('fear-greed-daily');
+    expect(manifestEntry?.rowCount).toBe(history.length);
+    expect(manifestEntry?.start).toBe(history[0][0]);
+    expect(manifestEntry?.end).toBe(cutoff);
   });
 });

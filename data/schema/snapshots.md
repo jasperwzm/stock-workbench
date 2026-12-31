@@ -8,10 +8,10 @@
 
 | 文件 | 内容 | 行数 | 起止 |
 | --- | --- | ---: | --- |
-| `data/snapshots/screener/sh000001.json` | 上证指数 日线 `date` + `close` | 8,793 | 1990-12-19 → 2026-12-25 |
-| `data/snapshots/screener/sz399006.json` | 创业板指 日线 `date` + `close` | 4,025 | 2010-06-01 → 2026-12-25 |
-| `data/snapshots/sentiment.json` | 沪深 A 股市场广度日表 | 4,124 | 2010-01-04 → 2026-12-25 |
-| `data/snapshots/fear-greed.json` | 自建 A 股情绪指数 最新值 | 1 | 2026-12-25 |
+| `data/snapshots/screener/sh000001.json` | 上证指数 日线 `date` + `close` | 8,797 | 1990-12-19 → 2026-12-31 |
+| `data/snapshots/screener/sz399006.json` | 创业板指 日线 `date` + `close` | 4,029 | 2010-06-01 → 2026-12-31 |
+| `data/snapshots/sentiment.json` | 沪深 A 股市场广度日表 | 4,125 | 2010-01-04 → 2026-12-31 |
+| `data/snapshots/fear-greed.json` | 自建 A 股情绪指数 最新值 + 每日历史 `history` | 4,066 | 2010-04-02 → 2026-12-31 |
 | `data/snapshots/manifest.json` | 截止日、生成日、文件清单、口径定义 | — | — |
 
 ## 筛选台指数快照
@@ -44,7 +44,7 @@
 ## 恐贪快照（自建 A 股情绪指数）
 
 - 页面入口名称仍为「恐贪指数」，数据结构沿用 `fear-greed.json`；数值是工作台**自建口径**，不是聚变智研或韭圈儿的指数，与其他来源数值不可直接比较。
-- 字段：`value`（0–100）、`status`、`date`、`scope`、`source`、`asOf`、`fetchedAt`、`note`、`method`（`version`、`lookbackTradingDays`、`smoothingDays`、`weights`、`formula`、`bands`）、`components`（四个因子的 `key`、`name`、`weight`、`raw`、`score`）。
+- 字段：`value`（0–100）、`status`、`date`、`scope`、`source`、`asOf`、`fetchedAt`、`note`、`method`（`version`、`lookbackTradingDays`、`smoothingDays`、`weights`、`formula`、`bands`）、`components`（四个因子的 `key`、`name`、`weight`、`raw`、`score`）、`history`（每日历史，行格式 `[date, value]`，日期严格递增，最后一行必须与 `date` / `value` 一致；自动更新只允许在末尾追加，不改写已有历史行）。
 - 口径（`emotion-v1`）：上证日线快照与沪深 A 股市场广度快照按日期对齐，四个因子等权（各 25%）：
   1. 市场广度：5 日平均上涨家数占比（`up_count / trading_count`）；
   2. 涨跌停情绪：5 日平均 `(limit_up_count - limit_down_count) / trading_count`；
@@ -52,7 +52,7 @@
   4. 20 日动量：上证 20 个交易日涨跌幅（`close / close[-20] - 1`）。
 - 每个因子取当日值在近 750 个交易日（历史不足用全部）自身序列中的百分位（0–100），按权重合成后保留 1 位小数；对齐交易日不足 60 个或当日缺少对齐数据时拒绝计算、保留旧快照。
 - 分档：`<20` 极度恐惧、`20–40` 恐惧、`40–60` 中性、`60–80` 贪婪、`≥80` 极度贪婪。
-- 计算只依赖站内上证日线快照与市场广度快照，不请求外部接口；一期只展示最新值，不做历史曲线 / 时段对比。
+- 计算只依赖站内上证日线快照与市场广度快照，不请求外部接口；最新读数与每日历史序列按同一 `emotion-v1` 口径计算，页面用历史序列画每日折线图（近 1 年 / 近 3 年 / 全部），不做时段对比、叠加指数或盘中刷新。
 
 ## 校验
 

@@ -14,7 +14,12 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
-from scripts.data.fear_greed import compute_fear_greed, percentile_rank, status_for_value
+from scripts.data.fear_greed import (
+    compute_fear_greed,
+    compute_fear_greed_history,
+    percentile_rank,
+    status_for_value,
+)
 from scripts.data.http import SourceError
 from scripts.data.sources import (
     BreadthCounts,
@@ -113,11 +118,7 @@ def make_trimmed_snapshots(data_dir: Path, end: str = "2026-12-24") -> None:
     sentiment = trim_breadth_snapshot(load_snapshot("sentiment.json"), end)
     write_json(data_dir / "sentiment.json", sentiment)
 
-    fear = copy.deepcopy(load_snapshot("fear-greed.json"))
-    fear["date"] = end
-    fear["asOf"] = end
-    fear["value"] = 50.0
-    fear["status"] = "中性"
+    fear = compute_fear_greed(sh, sentiment, date=end, fetched_at="2026-12-26T00:00:00Z")
     write_json(data_dir / "fear-greed.json", fear)
 
     manifest = copy.deepcopy(load_snapshot("manifest.json"))
@@ -137,6 +138,9 @@ def make_trimmed_snapshots(data_dir: Path, end: str = "2026-12-24") -> None:
         if path == "fear-greed.json":
             entry["date"] = end
             entry["asOf"] = end
+            entry["start"] = fear["history"][0][0]
+            entry["end"] = fear["history"][-1][0]
+            entry["rowCount"] = len(fear["history"])
     write_json(data_dir / "manifest.json", manifest)
 
 
@@ -289,6 +293,12 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(sum(item["weight"] for item in computed["components"]), 1.0)
         weighted = sum(item["weight"] * item["score"] for item in computed["components"])
         self.assertAlmostEqual(computed["value"], round(weighted, 1), places=1)
+        history = computed["history"]
+        self.assertGreater(len(history), 4000)
+        self.assertEqual(history[-1], ["2026-12-25", computed["value"]])
+        self.assertEqual(history, compute_fear_greed_history(sh, sentiment, date="2026-12-25"))
+        self.assertTrue(all(0 <= row[1] <= 100 for row in history))
+        self.assertTrue(all(history[i][0] < history[i + 1][0] for i in range(len(history) - 1)))
 
         # 百分位与分档
         self.assertEqual(percentile_rank([1.0, 2.0, 3.0], 2.0), 50.0)
@@ -498,6 +508,8 @@ class ValidationTests(unittest.TestCase):
 
         bad_components = copy.deepcopy(fear["components"])
         bad_components[0]["score"] = 101
+        bad_history = copy.deepcopy(fear["history"])
+        bad_history[-1][1] = 99.9
         for payload in (
             {**fear, "value": 100.1},
             {**fear, "status": " "},
@@ -505,6 +517,8 @@ class ValidationTests(unittest.TestCase):
             {**fear, "source": ""},
             {**fear, "components": bad_components},
             {**fear, "components": [{**c, "weight": 0.2} for c in fear["components"]]},
+            {k: v for k, v in fear.items() if k != "history"},
+            {**fear, "history": bad_history},
         ):
             with self.assertRaises(ValidationError):
                 validate_fear_greed_snapshot(payload)
@@ -520,12 +534,14 @@ class ValidationTests(unittest.TestCase):
             components=fear["components"],
             method=fear["method"],
             note=fear["note"],
+            history=fear["history"],
         )
         self.assertFalse(changed)
         self.assertEqual(unchanged, fear)
 
         next_date = (dt.date.fromisoformat(fear["date"]) + dt.timedelta(days=1)).isoformat()
         prev_date = (dt.date.fromisoformat(fear["date"]) - dt.timedelta(days=1)).isoformat()
+        next_history = copy.deepcopy(fear["history"]) + [[next_date, 61.2]]
         updated, changed = merge_fear_greed(
             fear,
             value=61.2,
@@ -537,13 +553,40 @@ class ValidationTests(unittest.TestCase):
             components=fear["components"],
             method=fear["method"],
             note=fear["note"],
+            history=next_history,
         )
         self.assertTrue(changed)
         self.assertEqual(updated["value"], 61.2)
         self.assertEqual(updated["status"], "贪婪")
         self.assertEqual(updated["asOf"], next_date)
         self.assertEqual(updated["date"], next_date)
+        self.assertEqual(updated["history"], next_history)
         self.assertEqual(len(updated["components"]), 4)
+
+        # 新交易日不带 history、历史被改写、或最后一行与最新值不一致都拒绝。
+        with self.assertRaises(ValidationError):
+            merge_fear_greed(
+                fear,
+                value=61.2,
+                status="贪婪",
+                date=next_date,
+                source=fear["source"],
+                fetched_at=f"{next_date}T00:00:00Z",
+                max_date=next_date,
+            )
+        rewritten = copy.deepcopy(next_history)
+        rewritten[0][1] = 88.8
+        with self.assertRaises(ValidationError):
+            merge_fear_greed(
+                fear,
+                value=61.2,
+                status="贪婪",
+                date=next_date,
+                source=fear["source"],
+                fetched_at=f"{next_date}T00:00:00Z",
+                max_date=next_date,
+                history=rewritten,
+            )
 
         with self.assertRaises(ValidationError):
             merge_fear_greed(
@@ -628,6 +671,8 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(len(fear["components"]), 4)
             self.assertEqual(fear["method"]["version"], "emotion-v1")
             self.assertEqual(fear["asOf"], "2026-12-25")
+            self.assertEqual(fear["history"][-1], ["2026-12-25", fear["value"]])
+            self.assertGreater(len(fear["history"]), 4000)
 
             manifest = load_snapshot_from(data_dir, "manifest.json")
             self.assertEqual(manifest["dataCutoff"], "2026-12-25")
@@ -637,6 +682,9 @@ class PipelineTests(unittest.TestCase):
             self.assertIn("东方财富", by_path["screener/sh000001.json"]["source"])
             self.assertEqual(by_path["sentiment.json"]["asOf"], "2026-12-25")
             self.assertEqual(by_path["fear-greed.json"]["fetchedAt"], "2026-12-26T12:00:00Z")
+            self.assertEqual(by_path["fear-greed.json"]["kind"], "fear-greed-daily")
+            self.assertEqual(by_path["fear-greed.json"]["rowCount"], len(fear["history"]))
+            self.assertEqual(by_path["fear-greed.json"]["end"], "2026-12-25")
 
             raw_files = sorted(
                 str(path.relative_to(raw_dir)).replace("\\", "/")

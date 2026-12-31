@@ -280,3 +280,19 @@ test('九个面板可打开 · 情绪面板有数据与范围切换（验收 4�
     await expect(page.locator('.panel-pill')).toHaveCount(9);
   }
 });
+
+test('恐贪指数：每日历史曲线加载、范围切换与口径说明', async ({ page }) => {
+  await page.goto(`${BASE}/market/fear-greed/`, { waitUntil: 'networkidle' });
+  await expect(page.locator('.echart')).toHaveCount(1);
+  await expect(page.locator('.echart')).toHaveAttribute('aria-label', /每日恐贪指数历史曲线（近 1 年）/);
+  await expect(page.locator('.sentiment-range__hint')).toContainText(`截至 ${CUTOFF}`);
+  await expect(page.locator('.sentiment-range__hint')).toContainText('个交易日');
+
+  await page.getByRole('button', { name: '近 3 年' }).click();
+  await expect(page.locator('.echart')).toHaveAttribute('aria-label', /近 3 年/);
+  await page.getByRole('button', { name: '全部' }).click();
+  await expect(page.locator('.echart')).toHaveAttribute('aria-label', /全部/);
+  await expect(page.locator('.sentiment-range__hint')).toContainText('全部数据');
+
+  await expect(page.getByText('每个交易日只有一个盘后读数', { exact: false })).toBeVisible();
+});
