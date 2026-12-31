@@ -2,7 +2,8 @@
 
 > 数据随站点发布，页面显示的「数据截止」来自快照元数据。
 > 阶段一一期生成脚本：`scripts/snapshots/build_snapshots.py --source <a-stock-data 日线目录>`。
-> 阶段二自动取数脚本：`python3 -m scripts.data.update_snapshots --slot 1630` / `--slot 1830`（主备源切换、校验失败不覆盖旧快照、原始响应 `--raw-dir` 留档）；GitHub Actions 工作流：`.github/workflows/update-data.yml`（手动 / 兜底定时；2C-3 起由 Cloudflare Cron 派发）。
+> 阶段二自动取数脚本：`python3 -m scripts.data.update_snapshots --slot 1630` / `--slot 1830`（主备源切换、校验失败不覆盖旧快照、原始响应 `--raw-dir` 留档）；RPS 快照由 `python3 -m scripts.rps.update_daily --slot 1630|1830` 在指数 / 广度更新后生成；GitHub Actions 工作流：`.github/workflows/update-data.yml`（手动 / 兜底定时；2C-3 起由 Cloudflare Cron 派发）。
+> RPS 全市场日 K 本地缓存脚本：`python3 -m scripts.rps.fetch_kline`（首次全量 / `--incremental` 增量 / `--refresh` 全量刷新），缓存默认在 `.cache/a-stock/`（已 gitignore，不进仓库）。
 
 ## 文件
 
@@ -12,6 +13,7 @@
 | `data/snapshots/screener/sz399006.json` | 创业板指 日线 `date` + `close` | 4,029 | 2010-06-01 → 2026-12-31 |
 | `data/snapshots/sentiment.json` | 沪深 A 股市场广度日表 | 4,125 | 2010-01-04 → 2026-12-31 |
 | `data/snapshots/fear-greed.json` | 自建 A 股情绪指数 最新值 + 每日历史 `history` | 4,066 | 2010-04-02 → 2026-12-31 |
+| `data/snapshots/rps.json` | 全市场个股 RPS 速览（最新交易日截面） | 5,580 | 2026-12-31 → 2026-12-31 |
 | `data/snapshots/manifest.json` | 截止日、生成日、文件清单、口径定义 | — | — |
 
 ## 筛选台指数快照
@@ -54,10 +56,22 @@
 - 分档：`<20` 极度恐惧、`20–40` 恐惧、`40–60` 中性、`60–80` 贪婪、`≥80` 极度贪婪。
 - 计算只依赖站内上证日线快照与市场广度快照，不请求外部接口；最新读数与每日历史序列按同一 `emotion-v1` 口径计算。页面用完整 `history` 画每日折线图，默认近 1 年，可切换近 1 年 / 近 3 年 / 全部；图内支持滚轮缩放、按住拖动平移和底部滑轨调整窗口（手机支持双指缩放与单指拖动），不重新取数；不做时段对比、叠加指数或盘中刷新。
 
+## 相对强度 RPS 快照
+
+- 范围：沪深北 A 股（含 ST；不含 B 股 / 指数 / 基金）；剔除截止日无收盘 / 停牌个股。2026-12-31 快照全市场 `universeCount` 5,587 只，参与排名 `rankedCount` 5,580 只。
+- 字段：`schemaVersion`、`kind`（`rps-daily`）、`date`、`asOf`、`fetchedAt`、`source`、`scope`、`windows`、`columns`、`rowCount`、`universeCount`、`rankedCount`、`validCounts`（各窗口有效样本数）、`strongCounts`（各窗口 RPS ≥ 90 的个股家数）、`method`（`version` / `returns` / `rps` / `windows` / `minWindow` / `strongThreshold`）、`rows`。
+- `rows` 列：`code, name, rps250, rps120, rps50, rps20, rps5, ret250, ret120, ret50, ret20, ret5`；按代码升序、代码唯一。RPS 为 0–100（保留 1 位小数），区间涨幅为百分数（保留 2 位小数），无值记 `null`（页面显示 `—`）。
+- 口径（`rps-v1`）：窗口 5 / 20 / 50 / 120 / 250 个**市场交易日**（交易日历取站内上证日线快照）；区间涨幅 = 截止日前复权收盘价 / N 个市场交易日前收盘价 − 1；基准日停牌取该日前最近收盘；横截面 RPS 百分位 = 平均名次 /（该窗口有效样本数 − 1）× 100，并列取平均名次；单样本窗口记 50.0。
+- 缺失：截止日无收盘（停牌 / 退市 / 数据未更新）不参与排名；上市不足 N 个交易日，或基准日前复权价非正（老股除权口径导致）时该窗口 RPS 与涨幅均记 `null`，不参与该窗口排名与筛选。
+- 数据源：股票清单来自腾讯全市场榜单（`aStock` + `bjs` 合并去重）；前复权收盘价来自同花顺 `single_kline`（单只全历史，一次返回）；同花顺对部分沪市 ST 股票返回空数据，改用腾讯 `newfqkline` 兜底（近 640 根，缓存记录来源）；接口口径来自仓库内 `a-stock-data` skill，不编造缺失值。
+- 本地缓存：每只股票 `raw/<symbol>.json.gz`（不复权 OHLCV + amount）与 `qfq/<symbol>.json.gz`（前复权收盘价），另有 `universe.json`、`fetch-status.json`；支持断点补缺、`--incremental` 只刷新近段、`--refresh` 全量重抓。
+- 自动更新：`scripts/rps/update_daily.py` 取上证日线快照最后一天为截止日；当日快照已存在且校验通过时直接跳过；否则用临时缓存抓全市场近 700 天前复权收盘价并生成快照。A 股收盘后部分个股尚无当日收盘时，`--slot 1630` 按「等待 18:30 补跑」退出 0 且不覆盖旧快照，`--slot 1830` 覆盖率仍不足 90% 则失败退出 1。
+- 校验：`validate_rps_snapshot` 检查列顺序、代码升序唯一、RPS 在 0–100、`validCounts` / `strongCounts` / `rankedCount` 与 `rows` 自洽。
+
 ## 校验
 
 `tests/unit/snapshot.test.ts` 与 `tests/unit/indicators.test.ts` 校验行数、首尾日期、来源分段、字段完整性；`validateSnapshot()` 会拦住非递增日期、缺 close、rowCount 不符等情况。
 
-阶段二数据管道的离线测试（不连外网）：`python3 -m unittest discover -s tests/python -v`（兼容 pytest），fixture 在 `tests/fixtures/datasource/`。`scripts/data/update_snapshots.py` 在任一数据集抓取 / 校验 / 计算失败时整批不写盘、退出码 1，旧快照与旧截止日保留；`--slot 1630` 允许上游尚未发布当日数据（退出码 0，18:30 再补），`--slot 1830` 仍未发布则失败。
+阶段二数据管道的离线测试（不连外网）：`python3 -m unittest discover -s tests/python -v`（兼容 pytest），fixture 在 `tests/fixtures/datasource/`；RPS 管道离线测试见 `tests/python/test_rps.py`。`scripts/data/update_snapshots.py` 在任一数据集抓取 / 校验 / 计算失败时整批不写盘、退出码 1，旧快照与旧截止日保留；`--slot 1630` 允许上游尚未发布当日数据（退出码 0，18:30 再补），`--slot 1830` 仍未发布则失败。
 
-自动更新 workflow（`.github/workflows/update-data.yml`）：`workflow_dispatch` 手动 / Cloudflare Cron 派发传 `slot=1630|1830`；`schedule` 08:30 / 10:30 UTC（16:30 / 18:30 Asia/Shanghai）周一至周五兜底，节假日由交易日探针判定。抓取 / 校验失败时退出码非 0、不提交、不覆盖旧快照；成功后只允许提交本目录 5 份快照 / 元数据文件，推送前重新 `git fetch origin main` 对齐并在冲突时重跑（普通 push，不 force-push）；因默认 `GITHUB_TOKEN` 推送不触发下游 `push` workflow，提交后显式 `workflow_dispatch` 派发 `deploy.yml` 发布页面。原始响应只写 runner 临时目录（`--raw-dir ${{ runner.temp }}/raw`），不进仓库。
+自动更新 workflow（`.github/workflows/update-data.yml`）：`workflow_dispatch` 手动 / Cloudflare Cron 派发传 `slot=1630|1830`；`schedule` 08:30 / 10:30 UTC（16:30 / 18:30 Asia/Shanghai）周一至周五兜底，节假日由交易日探针判定。抓取 / 校验失败时退出码非 0、不提交、不覆盖旧快照；成功后只允许提交本目录 6 份快照 / 元数据文件，推送前重新 `git fetch origin main` 对齐并在冲突时重跑（普通 push，不 force-push）；因默认 `GITHUB_TOKEN` 推送不触发下游 `push` workflow，提交后显式 `workflow_dispatch` 派发 `deploy.yml` 发布页面。工作流在 `update_snapshots` 之后运行 `python3 -m scripts.rps.update_daily --slot "$SLOT"`，RPS 失败时整批不提交、不覆盖旧快照。原始响应只写 runner 临时目录（`--raw-dir ${{ runner.temp }}/raw`），不进仓库。

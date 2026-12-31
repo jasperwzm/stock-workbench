@@ -85,7 +85,7 @@ python3 -m unittest discover -s tests/python  # 数据源 / 备份 / 恢复离�
 ```
 
 - 数据快照字段说明见 [data/schema/snapshots.md](./data/schema/snapshots.md)；
-- 一期数据为手工快照，重跑 `scripts/snapshots/build_snapshots.py --source <日线目录>` 后再构建；
+- 指数 / 广度 / 情绪指数快照由 `scripts/data/update_snapshots.py` 自动更新；相对强度 RPS 由 `scripts/rps/` 抓取全市场日 K（本地缓存 `.cache/a-stock/`，不入库）并生成 `data/snapshots/rps.json`；一期静态快照重跑 `scripts/snapshots/build_snapshots.py --source <日线目录>`；
 - 内容放在 `content/`（目录与 frontmatter 约定见阶段一需求分析第六节）；改完 push，Actions 自动发布。
 - 写作列表现有内容均为**示例**，上线前可直接替换。
 - 一期只做浅色；绿色只用于「涨 / 跌」数据语义（红涨绿跌），其余用冷灰纸底 + 黑白灰单色。
