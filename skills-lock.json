@@ -1,5 +1,13 @@
 {
   "skills": {
+    "a-stock-data": {
+      "commit": "2e7f3cb9fca45304b4d28dd75767f6bbeb6fac6f",
+      "computedHash": "d518c46b444b1652f27a5004791790f38a52ff15a11cb7f4b02abda772e40ef4",
+      "installMode": "copy",
+      "skillPath": "SKILL.md",
+      "source": "simonlin1212/a-stock-data",
+      "sourceType": "github"
+    },
     "frontend-design": {
       "commit": "719bc4d770751e89b8937629f83a2f87bcdef070",
       "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
