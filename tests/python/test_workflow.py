@@ -33,6 +33,7 @@ class UpdateDataWorkflowTests(unittest.TestCase):
         text = self.text
         self.assertIn("python3 -m unittest discover -s tests/python", text)
         self.assertIn("python3 -m scripts.data.update_snapshots", text)
+        self.assertIn('python3 -m scripts.rps.update_daily --slot "$SLOT"', text)
         self.assertIn('args=(--slot "$SLOT" --raw-dir "$RAW_DIR")', text)
         self.assertIn("RAW_DIR: ${{ runner.temp }}/raw", text)
         # 原始响应只写 runner 临时目录，不进入仓库 / 提交。
@@ -74,6 +75,7 @@ class UpdateDataWorkflowTests(unittest.TestCase):
             "data/snapshots/screener/sz399006.json",
             "data/snapshots/sentiment.json",
             "data/snapshots/fear-greed.json",
+            "data/snapshots/rps.json",
             "data/snapshots/manifest.json",
         )
         for path in allowed:

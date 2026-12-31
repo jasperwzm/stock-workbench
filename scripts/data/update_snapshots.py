@@ -195,6 +195,10 @@ def _build_manifest(
     )
     files.append(entry)
 
+    managed = {config["path"] for config in INDEX_CONFIG.values()} | {SENTIMENT_PATH, FEAR_GREED_PATH}
+    for old_path, old_entry in old_files.items():
+        if old_path not in managed:
+            files.append(copy.deepcopy(old_entry))
     manifest["files"] = files
     return manifest
 

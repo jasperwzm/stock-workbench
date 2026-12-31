@@ -1,6 +1,6 @@
 name: Update Market Data
 
-# 交易日盘后更新四项公开快照：上证 / 创业板日线、市场广度、自建 A 股情绪指数。
+# 交易日盘后更新五项公开快照：上证 / 创业板日线、市场广度、自建 A 股情绪指数、相对强度 RPS。
 # - 主调度：Cloudflare Cron（2C-3）通过 workflow_dispatch 触发 16:30 / 18:30 两档；
 # - 兜底：Actions schedule 低频触发（周一至周五，节假日由交易日探针判定，不按工作日硬更新）；
 # - 手动补跑：Actions 页面 Run workflow，可选档位与回放时间。
@@ -38,7 +38,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout main
         uses: actions/checkout@v4
@@ -96,6 +96,7 @@ jobs:
             'data/snapshots/screener/sz399006.json' \
             'data/snapshots/sentiment.json' \
             'data/snapshots/fear-greed.json' \
+            'data/snapshots/rps.json' \
             'data/snapshots/manifest.json')"
 
           check_only_allowed_paths() {
@@ -122,6 +123,8 @@ jobs:
             fi
             # 失败（抓取或校验不过）时脚本退出码非 0，本步骤立即失败：不提交、不覆盖旧快照。
             python3 -m scripts.data.update_snapshots "${args[@]}"
+            # RPS 依赖刚更新的上证日线截止日；已有当日数据时脚本内部直接跳过，不联网。
+            python3 -m scripts.rps.update_daily --slot "$SLOT"
 
             status_file="$(mktemp)"
             changed_file="$(mktemp)"

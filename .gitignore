@@ -34,3 +34,6 @@ venv/
 *.swp
 .pnpm-store/
 dist-worker/
+
+# 本地全市场日 K 缓存（RPS 等数据管道用，不进公开仓库）
+.cache/
