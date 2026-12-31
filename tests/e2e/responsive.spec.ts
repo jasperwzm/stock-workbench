@@ -6,6 +6,7 @@ const PATHS = [
   '/market/',
   '/market/fear-greed/',
   '/market/sentiment/',
+  '/market/rps/',
   '/market/valuation/',
   '/review/',
   '/review/2026-12-25/',

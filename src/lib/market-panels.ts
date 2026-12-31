@@ -1,5 +1,6 @@
 import manifest from '../../data/snapshots/manifest.json';
 import fearGreed from '../../data/snapshots/fear-greed.json';
+import rps from '../../data/snapshots/rps.json';
 
 export type PanelStatus = 'live' | 'placeholder';
 
@@ -29,6 +30,8 @@ export interface MarketPanel {
   source: string;
   sourceUrl?: string;
   cutoff: string;
+  /** 底部数据说明的「更新方式」文案（可选，默认一期手工快照） */
+  updateMode?: string;
   /** 一期范围 / 不做的事（可选） */
   scopeNotes?: string[];
 }
@@ -73,6 +76,7 @@ export const MARKET_PANELS: MarketPanel[] = [
     ],
     source: 'Jasper交易工作台自建口径（上证日线＋沪深 A 股广度）',
     cutoff: fearGreed.date,
+    updateMode: '自动更新 · 每个交易日盘后',
     scopeNotes: [
       '历史曲线按同一 emotion-v1 口径逐日回算；不做时段对比、叠加指数或盘中刷新。',
       '自建口径，与聚变智研、韭圈儿等外部恐贪指数数值不可直接比较。',
@@ -114,6 +118,7 @@ export const MARKET_PANELS: MarketPanel[] = [
     ],
     source: 'baostock 快照（2010 起）＋通达信日线盘后包（2026 年段）',
     cutoff: CUTOFF,
+    updateMode: '自动更新 · 每个交易日盘后',
     scopeNotes: ['一期范围：快照卡 + 涨跌家数曲线 + 涨停跌停曲线；不做炸板率、连板家数等只有最新快照、没有历史的指标。'],
   },
   {
@@ -389,42 +394,47 @@ export const MARKET_PANELS: MarketPanel[] = [
     slug: 'rps',
     name: '相对强度 RPS',
     tagline: '全市场个股的动量排行：RPS 越高，相对强度越靠前。',
-    status: 'placeholder',
-    statusLabel: '说明占位',
+    status: 'live',
+    statusLabel: '已上数据',
     intro:
-      '把全市场个股的涨幅换成相对排名，用 RPS5 / 20 / 50 / 120 / 250 看趋势强度与近期动量。一期先说明准备看什么、计划放哪些指标 / 图表，数据尚未接入。',
+      '把全市场个股的区间涨幅换成横截面相对排名，用 RPS5 / 20 / 50 / 120 / 250 看趋势强度与近期动量。数值不是涨跌幅本身，而是该股在当日全市场有效样本中的百分位排名：RPS 越高，相对强度越靠前。',
     readings: [
       {
         title: 'RPS 怎么读',
-        text: 'RPS 衡量个股涨幅在全市场的相对排名。RPS250 = 90 代表 250 日涨幅超过全市场 90% 的个股；长窗口看趋势强度，短窗口看近期动量变化。',
+        text: 'RPS 衡量个股 N 日涨幅在全市场的相对排名。RPS250 = 90 代表 250 日涨幅高于全市场约 90% 的有效样本；长窗口看趋势强度，短窗口（5 / 20 日）看近期动量变化。',
       },
       {
         title: '颜色',
-        text: '分值 ≥90 为强势（红）、≤10 为弱势（绿）、其间中性；区间涨幅按红涨绿跌。这里的红绿属于强弱 / 涨跌语义。',
+        text: 'RPS 分值 ≥90 为强势（红）、≤10 为弱势（绿）、其余中性；区间涨幅按红涨绿跌。这里的红绿只用于强弱 / 涨跌语义。',
       },
       {
         title: '概览',
-        text: '计划用 RPS 分值 ≥90 的个股家数做概览：这个数越大，强势股越多，市场动量环境越好。',
-      },
-    ],
-    plans: [
-      {
-        title: '计划放的表与交互',
-        items: [
-          '速览表：代码、名称、RPS250 / RPS120 / RPS50 / RPS20 / RPS5、对应 250 / 120 / 50 / 20 / 5 日涨幅%。',
-          '点列名排序、分页（上一页 / 下一页）。',
-          '筛选：全部个股 / RPS250 ≥ 90 / RPS120 ≥ 90 / RPS50 ≥ 90 / RPS20 ≥ 90 / RPS5 ≥ 90。',
-          '支持搜索、筛选、排序；数据每个交易日更新（计划）。',
-        ],
+        text: '顶部用各窗口 RPS 分值 ≥90 的个股家数做概览，并标出该窗口的有效样本数：强势股越多，说明当下市场动量环境越好。',
       },
       {
-        title: '待定项',
-        items: ['数据来源 / 样本范围（全市场含不含科创板、北交所等）。'],
+        title: '速览表与交互',
+        text: '表格列出代码、名称、五档 RPS 与对应的 250 / 120 / 50 / 20 / 5 日涨幅。点列名切换升降序；按「全部个股」或任一窗口 RPS ≥ 90 筛选；支持代码 / 名称搜索与分页。',
       },
     ],
-    methods: ['口径待定，暂未接入。', '候选来源（未接入）：a-stock-data 腾讯全市场快照（最新日 5 / 10 / 20 / 60 日涨跌幅算横截面分位）；历史：Tushare / baostock / 通达信盘后包。'],
-    source: '待定（一期未接入）',
-    cutoff: '—',
+    plans: [],
+    methods: [
+      '范围：沪深北 A 股（含 ST，不含 B 股 / 指数 / 基金）；剔除当日无收盘 / 停牌的个股。当前快照全市场 ' +
+        String(rps.universeCount) +
+        ' 只，参与排名 ' +
+        String(rps.rankedCount) +
+        ' 只。',
+      '窗口：5 / 20 / 50 / 120 / 250 个市场交易日。区间涨幅 = 截止日前复权收盘价 / N 个市场交易日前收盘价 − 1。',
+      'RPS：当日该窗口有效样本（有收盘且有足够窗口历史）的横截面百分位，0–100，保留 1 位小数；并列取平均名次。RPS = 90 表示涨幅高于全市场约 90% 的有效样本。',
+      '缺失：当日停牌 / 无收盘不参与排名；上市不足 N 个交易日或基准价为非正的前复权老股，该窗口记「—」，不参与该窗口排名，也不进入对应筛选。',
+      '行情：同花顺日 K（单只全历史，前复权收盘价）＋腾讯全市场榜单股票清单；同花顺未返回的部分沪市 ST 股票用腾讯日 K 兜底。数据按交易日盘后更新，不编造缺失值。',
+    ],
+    source: '同花顺日 K（前复权收盘价）＋腾讯全市场榜单（经 a-stock-data 接口）',
+    cutoff: rps.date,
+    updateMode: '自动更新 · 每个交易日盘后',
+    scopeNotes: [
+      'RPS 是横截面相对排名，不是上涨概率、也不是买卖信号；换个样本范围或窗口，数值会变。',
+      '前复权采用数据源等差口径；高分红老股早年可能出现非正价格，只影响对应窗口的基准价可用性，不做人为补齐。',
+    ],
   },
 ];
 

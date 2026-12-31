@@ -6,6 +6,7 @@ import DataNotes from '../../components/DataNotes.astro';
 import PanelSwitcher from '../../components/PanelSwitcher.astro';
 import SentimentCharts from '../../islands/SentimentCharts';
 import FearGreedChart from '../../islands/FearGreedChart';
+import RpsTable from '../../islands/RpsTable';
 import { MARKET_PANELS } from '../../lib/market-panels';
 import { fmtCount, latestSentiment, limitRatioLabel, parseSentimentRows } from '../../lib/sentiment';
 import manifest from '../../../data/snapshots/manifest.json';
@@ -163,6 +164,18 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
     }
 
     {
+      panel.slug === 'rps' && (
+        <section class="mt-[2.3rem]" aria-labelledby="rps-live-title">
+          <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
+            <h2 id="rps-live-title" class="text-[1.35rem]">全市场 RPS 排行</h2>
+            <p class="text-[0.82rem] text-muted">最新交易日 · 盘后日频</p>
+          </div>
+          <RpsTable client:load />
+        </section>
+      )
+    }
+
+    {
       panel.status === 'placeholder' && (
         <>
           <section class="mt-[2.3rem]" aria-labelledby="placeholder-title">
@@ -203,6 +216,7 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
       source={panel.source}
       sourceUrl={panel.sourceUrl}
       cutoff={panel.cutoff}
+      updateMode={panel.updateMode}
       scopeNotes={panel.scopeNotes}
       idSuffix={panel.slug}
     />

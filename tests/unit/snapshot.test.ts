@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import manifest from '../../data/snapshots/manifest.json';
 import fearGreed from '../../data/snapshots/fear-greed.json';
+import rps from '../../data/snapshots/rps.json';
 import sentiment from '../../data/snapshots/sentiment.json';
 import sh from '../../data/snapshots/screener/sh000001.json';
 import sz from '../../data/snapshots/screener/sz399006.json';
 import { latestSentiment, parseSentimentRows } from '../../src/lib/sentiment';
+import { parseRpsSnapshot } from '../../src/lib/rps';
 
 const cutoff = manifest.dataCutoff;
 
@@ -120,5 +122,29 @@ describe('数据快照', () => {
     expect(manifestEntry?.rowCount).toBe(history.length);
     expect(manifestEntry?.start).toBe(history[0][0]);
     expect(manifestEntry?.end).toBe(cutoff);
+  });
+
+  it('RPS 快照：截止日、涨跌窗口、RPS 有效样本与强势家数自洽', () => {
+    expect(rps.date).toBe(cutoff);
+    expect(rps.asOf).toBe(cutoff);
+    expect(rps.fetchedAt).toBeTruthy();
+    expect(rps.source).toBeTruthy();
+    expect(rps.scope).toBeTruthy();
+    const parsed = parseRpsSnapshot(rps);
+    expect(parsed).not.toBeNull();
+    expect(parsed!.rows.length).toBe(rps.rankedCount);
+    expect(rps.rowCount).toBe(rps.rows.length);
+    expect(rps.rankedCount).toBeLessThanOrEqual(rps.universeCount);
+    expect(rps.rankedCount).toBeGreaterThan(rps.universeCount * 0.9);
+    for (const window of ['250', '120', '50', '20', '5'] as const) {
+      expect(rps.validCounts[window]).toBeGreaterThan(0);
+      expect(rps.validCounts[window]).toBeLessThanOrEqual(rps.rankedCount);
+      expect(rps.strongCounts[window]).toBeGreaterThanOrEqual(0);
+      expect(rps.strongCounts[window]).toBeLessThanOrEqual(rps.validCounts[window]);
+    }
+    const manifestEntry = manifest.files.find((file) => file.path === 'rps.json');
+    expect(manifestEntry?.kind).toBe('rps-daily');
+    expect(manifestEntry?.date).toBe(cutoff);
+    expect(manifestEntry?.rowCount).toBe(rps.rankedCount);
   });
 });

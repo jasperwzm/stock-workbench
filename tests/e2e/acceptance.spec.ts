@@ -11,6 +11,14 @@ const manifest = JSON.parse(
 const sentimentSnapshot = JSON.parse(
   fs.readFileSync(path.join(snapshotsDir, 'sentiment.json'), 'utf8'),
 ) as { rows: unknown[][] };
+const rpsSnapshot = JSON.parse(
+  fs.readFileSync(path.join(snapshotsDir, 'rps.json'), 'utf8'),
+) as {
+  date: string;
+  rankedCount: number;
+  strongCounts: Record<string, number>;
+  rows: unknown[][];
+};
 const CUTOFF = manifest.dataCutoff;
 const latestSentiment = sentimentSnapshot.rows[sentimentSnapshot.rows.length - 1] as [
   string,
@@ -240,8 +248,8 @@ test('筛选台：一键多头排列与 CSV / PNG / JSON 导入导出（验收 3
 test('九个面板可打开 · 情绪面板有数据与范围切换（验收 4）', async ({ page }) => {
   await page.goto(`${BASE}/market/`, { waitUntil: 'networkidle' });
   await expect(page.locator('.panel-card')).toHaveCount(9);
-  await expect(page.locator('.panel-card .tag--live')).toHaveCount(2);
-  await expect(page.locator('.panel-card .tag--placeholder')).toHaveCount(7);
+  await expect(page.locator('.panel-card .tag--live')).toHaveCount(3);
+  await expect(page.locator('.panel-card .tag--placeholder')).toHaveCount(6);
   const names = await page.locator('.panel-card__name').allInnerTexts();
   expect(names).toEqual([
     '恐贪指数',
@@ -272,13 +280,52 @@ test('九个面板可打开 · 情绪面板有数据与范围切换（验收 4�
     ['temperature', '四市场温度计'],
     ['overall', '市场整体概况'],
     ['us', '美股面板'],
-    ['rps', '相对强度 RPS'],
   ] as const) {
     await page.goto(`${BASE}/market/${slug}/`, { waitUntil: 'networkidle' });
     await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible();
     await expect(page.locator('.placeholder-box')).toContainText('口径待定，暂未接入');
     await expect(page.locator('.panel-pill')).toHaveCount(9);
   }
+});
+
+test('相对强度 RPS：概览、筛选、搜索、排序与分页', async ({ page }) => {
+  await page.goto(`${BASE}/market/rps/`, { waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { level: 1, name: '相对强度 RPS' })).toBeVisible();
+  await expect(page.locator('.data-freshness')).toContainText(rpsSnapshot.date);
+  const summary = page.getByTestId('rps-summary');
+  await expect(summary).toContainText(fmt(rpsSnapshot.rankedCount));
+
+  const cards = page.locator('[aria-labelledby="rps-overview-title"] .grid > div');
+  await expect(cards).toHaveCount(5);
+  await expect(cards.first()).toContainText(fmt(rpsSnapshot.strongCounts['250']));
+
+  const rows = page.locator('[aria-labelledby="rps-table-title"] tbody tr');
+  await expect(rows).toHaveCount(50);
+  await expect(rows.first().locator('td')).toHaveCount(12);
+
+  await page.getByRole('button', { name: 'RPS250 ≥ 90', exact: true }).click();
+  await expect(summary).toContainText(fmt(rpsSnapshot.strongCounts['250']));
+  await expect(summary).toContainText('共');
+
+  await page.getByRole('button', { name: '全部个股', exact: true }).click();
+  await page.getByLabel('搜索代码或名称').fill('600519');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('贵州茅台');
+
+  await page.getByLabel('搜索代码或名称').fill('');
+  const firstBefore = await rows.first().locator('td').nth(2).innerText();
+  const secondBefore = await rows.first().locator('td').nth(3).innerText();
+  expect(Number(firstBefore)).toBeGreaterThanOrEqual(Number(secondBefore));
+
+  await page.getByRole('button', { name: '250日涨幅' }).click();
+  await expect(page.locator('th[aria-sort="descending"]')).toContainText('250日涨幅');
+  await page.getByRole('button', { name: '250日涨幅' }).click();
+  await expect(page.locator('th[aria-sort="ascending"]')).toContainText('250日涨幅');
+
+  await page.getByRole('button', { name: '下一页' }).click();
+  await expect(summary).toContainText('第 2 /');
+  await page.getByRole('button', { name: '上一页' }).click();
+  await expect(summary).toContainText('第 1 /');
 });
 
 test('恐贪指数：每日历史曲线加载、范围切换与缩放交互', async ({ page }) => {

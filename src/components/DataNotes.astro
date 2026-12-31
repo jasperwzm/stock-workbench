@@ -4,11 +4,12 @@ interface Props {
   source: string;
   sourceUrl?: string;
   cutoff: string;
+  updateMode?: string;
   scopeNotes?: string[];
   /** 页面上用于 aria-labelledby 的唯一后缀（slug） */
   idSuffix?: string;
 }
-const { methods, source, sourceUrl, cutoff, scopeNotes = [], idSuffix = 'data' } = Astro.props;
+const { methods, source, sourceUrl, cutoff, updateMode = '一期 · 手工快照', scopeNotes = [], idSuffix = 'data' } = Astro.props;
 const headingId = `data-notes-${idSuffix}`;
 ---
 
@@ -41,7 +42,7 @@ const headingId = `data-notes-${idSuffix}`;
     </div>
     <div class="px-[0.95rem] py-[0.8rem]">
       <dt class="text-[0.68rem] text-muted">更新方式</dt>
-      <dd class="mt-1 text-[0.78rem] leading-[1.7] wrap-anywhere">一期 · 手工快照</dd>
+      <dd class="mt-1 text-[0.78rem] leading-[1.7] wrap-anywhere">{updateMode}</dd>
     </div>
   </dl>
 </section>
