@@ -14,13 +14,12 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
+from scripts.data.fear_greed import compute_fear_greed, percentile_rank, status_for_value
 from scripts.data.http import SourceError
 from scripts.data.sources import (
     BreadthCounts,
-    FearGreedSource,
     fetch_eastmoney_clist,
     fetch_eastmoney_kline,
-    fetch_fear_greed,
     fetch_tencent_kline,
     fetch_tencent_rank,
     fetch_trade_probe,
@@ -71,44 +70,73 @@ def write_json(path: Path, payload: Any) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
+def trim_index_snapshot(payload: Dict[str, Any], end: str) -> Dict[str, Any]:
+    """截取到指定截止日的指数快照副本（测试用固定历史截面，不依赖当前快照最新日）。"""
+    trimmed = copy.deepcopy(payload)
+    rows = [list(row) for row in trimmed["rows"] if str(row[0]) <= end]
+    trimmed["rows"] = rows
+    trimmed["rowCount"] = len(rows)
+    trimmed["end"] = rows[-1][0]
+    if "asOf" in trimmed:
+        trimmed["asOf"] = rows[-1][0]
+    return trimmed
+
+
+def trim_breadth_snapshot(payload: Dict[str, Any], end: str) -> Dict[str, Any]:
+    trimmed = copy.deepcopy(payload)
+    rows = [list(row) for row in trimmed["rows"] if str(row[0]) <= end]
+    trimmed["rows"] = rows
+    trimmed["rowCount"] = len(rows)
+    trimmed["end"] = rows[-1][0]
+    if "asOf" in trimmed:
+        trimmed["asOf"] = rows[-1][0]
+    sources = []
+    for segment in trimmed.get("sources", []):
+        if str(segment.get("from", "")) > end:
+            continue
+        clipped = copy.deepcopy(segment)
+        if str(clipped.get("to", "")) > end:
+            clipped["to"] = end
+        sources.append(clipped)
+    trimmed["sources"] = sources
+    return trimmed
+
+
 def make_trimmed_snapshots(data_dir: Path, end: str = "2026-12-24") -> None:
-    """把现有公开快照截到 2026-12-24，模拟次一交易日更新前的旧版本。"""
+    """把公开快照截到 2026-12-24，模拟次一交易日更新前的旧版本。"""
     assert end == "2026-12-24"
-    sh = load_snapshot("screener/sh000001.json")
-    sz = load_snapshot("screener/sz399006.json")
+    sh = trim_index_snapshot(load_snapshot("screener/sh000001.json"), end)
+    sz = trim_index_snapshot(load_snapshot("screener/sz399006.json"), end)
     for code, payload in (("sh000001", sh), ("sz399006", sz)):
-        assert payload["rows"][-1][0] == "2026-12-25"
-        payload["rows"] = payload["rows"][:-1]
-        payload["rowCount"] = len(payload["rows"])
-        payload["end"] = end
         write_json(data_dir / "screener" / f"{code}.json", payload)
 
-    sentiment = load_snapshot("sentiment.json")
-    assert sentiment["rows"][-1][0] == "2026-12-25"
-    sentiment["rows"] = sentiment["rows"][:-1]
-    sentiment["rowCount"] = len(sentiment["rows"])
-    sentiment["end"] = end
-    for segment in sentiment.get("sources", []):
-        if segment.get("to") == "2026-12-25":
-            segment["to"] = end
+    sentiment = trim_breadth_snapshot(load_snapshot("sentiment.json"), end)
     write_json(data_dir / "sentiment.json", sentiment)
 
-    fear = load_snapshot("fear-greed.json")
+    fear = copy.deepcopy(load_snapshot("fear-greed.json"))
     fear["date"] = end
+    fear["asOf"] = end
     fear["value"] = 50.0
     fear["status"] = "中性"
     write_json(data_dir / "fear-greed.json", fear)
 
-    manifest = load_snapshot("manifest.json")
+    manifest = copy.deepcopy(load_snapshot("manifest.json"))
     manifest["dataCutoff"] = end
     manifest["generatedAt"] = "2026-12-26"
     for entry in manifest.get("files", []):
-        if entry.get("path") in ("screener/sh000001.json", "screener/sz399006.json", "sentiment.json"):
+        path = entry.get("path")
+        if path in ("screener/sh000001.json", "screener/sz399006.json", "sentiment.json"):
             entry["end"] = end
-            if entry.get("rowCount"):
-                entry["rowCount"] -= 1
-        if entry.get("path") == "fear-greed.json":
+            entry["asOf"] = end
+            if path == "sentiment.json":
+                entry["rowCount"] = len(sentiment["rows"])
+            elif path == "screener/sh000001.json":
+                entry["rowCount"] = len(sh["rows"])
+            else:
+                entry["rowCount"] = len(sz["rows"])
+        if path == "fear-greed.json":
             entry["date"] = end
+            entry["asOf"] = end
     write_json(data_dir / "manifest.json", manifest)
 
 
@@ -240,38 +268,47 @@ class AdapterTests(unittest.TestCase):
         with self.assertRaises(SourceError):
             fetch_tencent_rank(client)
 
-    def test_fear_greed_public_fixture(self) -> None:
-        client = FakeClient([("fusionintel.net", fixture_text("fusionintel_latest.json"))])
-        data = fetch_fear_greed(
-            client,
-            FearGreedSource(
-                "fusionintel_public",
-                "聚变智研 FusionIntel 公共接口",
-                "https://api.fusionintel.net/v1/public/feargreed/a_stock_macro/latest",
-            ),
+    def test_self_built_fear_greed_snapshot_and_bounds(self) -> None:
+        sh = trim_index_snapshot(load_snapshot("screener/sh000001.json"), "2026-12-25")
+        sentiment = trim_breadth_snapshot(load_snapshot("sentiment.json"), "2026-12-25")
+        computed = compute_fear_greed(
+            sh,
+            sentiment,
+            date="2026-12-25",
+            fetched_at="2026-12-26",
         )
-        self.assertEqual(data.value, 52.8)
-        self.assertEqual(data.status, "中性")
-        self.assertEqual(data.date, "2026-12-25")
-        self.assertEqual(data.raw.source_key, "fusionintel_public")
+        self.assertEqual(computed["value"], 20.9)
+        self.assertEqual(computed["status"], "恐惧")
+        self.assertEqual(computed["date"], "2026-12-25")
+        self.assertIn("自建", computed["source"])
+        self.assertEqual(computed["method"]["version"], "emotion-v1")
+        self.assertEqual(
+            [item["key"] for item in computed["components"]],
+            ["breadth", "limit", "trend", "momentum"],
+        )
+        self.assertEqual(sum(item["weight"] for item in computed["components"]), 1.0)
+        weighted = sum(item["weight"] * item["score"] for item in computed["components"])
+        self.assertAlmostEqual(computed["value"], round(weighted, 1), places=1)
 
-    def test_fear_greed_rejects_stale_or_out_of_range(self) -> None:
-        base = json.loads(fixture_text("fusionintel_latest.json"))
-        for mutate in (
-            lambda p: p.update({"feargreed_index": 101}),
-            lambda p: p.update({"is_stale": True}),
-            lambda p: p.update({"code": "sp500"}),
-            lambda p: p.update({"sentiment_label": ""}),
-            lambda p: p.update({"latest_date": "2026/12/25"}),
-        ):
-            payload = copy.deepcopy(base)
-            mutate(payload)
-            client = FakeClient([("fusionintel.net", json.dumps(payload, ensure_ascii=False))])
-            with self.assertRaises(SourceError):
-                fetch_fear_greed(
-                    client,
-                    FearGreedSource("fusionintel_public", "聚变智研", "https://api.fusionintel.net/x"),
-                )
+        # 百分位与分档
+        self.assertEqual(percentile_rank([1.0, 2.0, 3.0], 2.0), 50.0)
+        self.assertEqual(status_for_value(10), "极度恐惧")
+        self.assertEqual(status_for_value(30), "恐惧")
+        self.assertEqual(status_for_value(50), "中性")
+        self.assertEqual(status_for_value(70), "贪婪")
+        self.assertEqual(status_for_value(90), "极度贪婪")
+
+        # 历史不足 60 个交易日 → 拒绝
+        with self.assertRaises(ValidationError):
+            compute_fear_greed(
+                {**sh, "rows": sh["rows"][-20:]},
+                {**sentiment, "rows": sentiment["rows"][-20:]},
+                date="2026-12-25",
+                fetched_at="2026-12-26",
+            )
+        # 当日缺少对齐数据 → 拒绝
+        with self.assertRaises(ValidationError):
+            compute_fear_greed(sh, sentiment, date="2026-12-28", fetched_at="2026-12-28")
 
     def test_trade_probe_parses_timestamp_and_closed(self) -> None:
         client = FakeClient([("qt.gtimg.cn", fixture_text("tencent_quote_sh000001.txt"))])
@@ -288,6 +325,8 @@ class ValidationTests(unittest.TestCase):
     def test_index_validation_and_merge_rules(self) -> None:
         sh = load_snapshot("screener/sh000001.json")
         validate_index_snapshot(sh, "sh000001")
+        base = trim_index_snapshot(sh, "2026-12-25")
+        validate_index_snapshot(base, "sh000001")
 
         # 现有快照被改坏 → 校验失败
         bad = copy.deepcopy(sh)
@@ -308,7 +347,7 @@ class ValidationTests(unittest.TestCase):
         broken = [("2026-12-25", 3999.99)]
         with self.assertRaises(ValidationError):
             merge_index(
-                sh,
+                base,
                 broken,
                 code="sh000001",
                 fetched_at="2026-12-26T00:00:00Z",
@@ -318,7 +357,7 @@ class ValidationTests(unittest.TestCase):
         # 未来日期 → 拒绝
         with self.assertRaises(ValidationError):
             merge_index(
-                sh,
+                base,
                 fetched + [("2027-01-04", 3600.0)],
                 code="sh000001",
                 fetched_at="2026-12-26T00:00:00Z",
@@ -328,7 +367,7 @@ class ValidationTests(unittest.TestCase):
         # 单日暴涨 > 25% → 拒绝
         with self.assertRaises(ValidationError):
             merge_index(
-                sh,
+                base,
                 [("2026-12-28", 5000.0)],
                 code="sh000001",
                 fetched_at="2026-12-26T00:00:00Z",
@@ -338,7 +377,7 @@ class ValidationTests(unittest.TestCase):
 
         # 现有截止日一致 → unchanged，不重写
         merged, changed = merge_index(
-            sh,
+            base,
             fetched,
             code="sh000001",
             fetched_at="2026-12-26T00:00:00Z",
@@ -346,13 +385,10 @@ class ValidationTests(unittest.TestCase):
             source_name="测试源",
         )
         self.assertFalse(changed)
-        self.assertEqual(merged["rowCount"], sh["rowCount"])
+        self.assertEqual(merged["rowCount"], base["rowCount"])
 
         # 截到 12-24 后追加 12-25，保留原行并更新元数据
-        trimmed = copy.deepcopy(sh)
-        trimmed["rows"] = trimmed["rows"][:-1]
-        trimmed["rowCount"] = len(trimmed["rows"])
-        trimmed["end"] = "2026-12-24"
+        trimmed = trim_index_snapshot(sh, "2026-12-24")
         merged, changed = merge_index(
             trimmed,
             fetched,
@@ -364,21 +400,22 @@ class ValidationTests(unittest.TestCase):
         )
         self.assertTrue(changed)
         self.assertEqual(merged["rows"][-1], ["2026-12-25", 3557.74])
-        self.assertEqual(merged["rowCount"], len(sh["rows"]))
+        self.assertEqual(merged["rowCount"], base["rowCount"])
         self.assertEqual(merged["end"], "2026-12-25")
         self.assertEqual(merged["asOf"], "2026-12-25")
         self.assertEqual(merged["fetchedAt"], "2026-12-26T00:00:00Z")
         self.assertEqual(merged["source"], "测试源")
 
     def test_breadth_validation_merge_and_idempotence(self) -> None:
-        sentiment = load_snapshot("sentiment.json")
-        validate_breadth_snapshot(sentiment)
+        full = load_snapshot("sentiment.json")
+        validate_breadth_snapshot(full)
 
-        bad = copy.deepcopy(sentiment)
+        bad = copy.deepcopy(full)
         bad["rows"][-1][1] += 1
         with self.assertRaises(ValidationError):
             validate_breadth_snapshot(bad)
 
+        sentiment = trim_breadth_snapshot(full, "2026-12-25")
         counts = BreadthCounts(5217, 713, 54, 4450, 29, 94)
         merged, changed = merge_breadth(
             sentiment,
@@ -438,13 +475,7 @@ class ValidationTests(unittest.TestCase):
             )
 
         # 追加新交易日：追加来源分段、sources 与 asOf
-        trimmed = copy.deepcopy(sentiment)
-        trimmed["rows"] = trimmed["rows"][:-1]
-        trimmed["rowCount"] = len(trimmed["rows"])
-        trimmed["end"] = "2026-12-24"
-        for segment in trimmed["sources"]:
-            if segment["to"] == "2026-12-25":
-                segment["to"] = "2026-12-24"
+        trimmed = trim_breadth_snapshot(full, "2026-12-24")
         appended, changed = merge_breadth(
             trimmed,
             counts,
@@ -465,60 +496,71 @@ class ValidationTests(unittest.TestCase):
         fear = load_snapshot("fear-greed.json")
         validate_fear_greed_snapshot(fear)
 
+        bad_components = copy.deepcopy(fear["components"])
+        bad_components[0]["score"] = 101
         for payload in (
             {**fear, "value": 100.1},
             {**fear, "status": " "},
             {**fear, "date": "2026-13-01"},
             {**fear, "source": ""},
+            {**fear, "components": bad_components},
+            {**fear, "components": [{**c, "weight": 0.2} for c in fear["components"]]},
         ):
             with self.assertRaises(ValidationError):
                 validate_fear_greed_snapshot(payload)
 
         unchanged, changed = merge_fear_greed(
             fear,
-            value=52.8,
-            status="中性",
-            date="2026-12-25",
-            source="聚变智研 FusionIntel 公共接口",
-            source_url="https://fusionintel.net/docs",
+            value=fear["value"],
+            status=fear["status"],
+            date=fear["date"],
+            source=fear["source"],
             fetched_at="2026-12-26T00:00:00Z",
-            max_date="2026-12-26",
+            max_date=fear["date"],
+            components=fear["components"],
+            method=fear["method"],
+            note=fear["note"],
         )
         self.assertFalse(changed)
         self.assertEqual(unchanged, fear)
 
+        next_date = (dt.date.fromisoformat(fear["date"]) + dt.timedelta(days=1)).isoformat()
+        prev_date = (dt.date.fromisoformat(fear["date"]) - dt.timedelta(days=1)).isoformat()
         updated, changed = merge_fear_greed(
             fear,
             value=61.2,
             status="贪婪",
-            date="2026-12-28",
-            source="聚变智研 FusionIntel 公共接口",
-            source_url="https://fusionintel.net/docs",
-            fetched_at="2026-12-28T00:00:00Z",
-            max_date="2026-12-28",
+            date=next_date,
+            source="Jasper交易工作台自建情绪指数（上证日线＋沪深 A 股广度）",
+            fetched_at=f"{next_date}T00:00:00Z",
+            max_date=next_date,
+            components=fear["components"],
+            method=fear["method"],
+            note=fear["note"],
         )
         self.assertTrue(changed)
         self.assertEqual(updated["value"], 61.2)
         self.assertEqual(updated["status"], "贪婪")
-        self.assertEqual(updated["asOf"], "2026-12-28")
+        self.assertEqual(updated["asOf"], next_date)
+        self.assertEqual(updated["date"], next_date)
+        self.assertEqual(len(updated["components"]), 4)
 
         with self.assertRaises(ValidationError):
             merge_fear_greed(
                 fear,
-                value=52.8,
-                status="中性",
-                date="2026-12-24",
-                source="聚变智研",
-                source_url="https://fusionintel.net/docs",
+                value=fear["value"],
+                status=fear["status"],
+                date=prev_date,
+                source=fear["source"],
                 fetched_at="2026-12-26T00:00:00Z",
-                max_date="2026-12-26",
+                max_date=next_date,
             )
 
 
 class PipelineTests(unittest.TestCase):
     NOW = dt.datetime(2026, 12, 26, 12, 0, tzinfo=dt.timezone.utc)
 
-    def _client(self, *, kline_fail: bool = False, rank_text: str = None, fear_fail: bool = False) -> FakeClient:
+    def _client(self, *, kline_fail: bool = False, rank_text: str = None) -> FakeClient:
         routes: List[Tuple[str, Any]] = [
             ("qt.gtimg.cn", fixture_text("tencent_quote_sh000001.txt")),
             (
@@ -533,10 +575,6 @@ class PipelineTests(unittest.TestCase):
             ("secid=0.399006", fixture_text("eastmoney_kline_sz399006.json")),
             ("getBoardRankList", realistic_tencent_rank() if rank_text is None else rank_text),
             ("clist/get", fixture_text("eastmoney_clist.json")),
-            (
-                "fusionintel.net",
-                SourceError("恐贪不可用") if fear_fail else fixture_text("fusionintel_latest.json"),
-            ),
         ]
         return FakeClient(routes)
 
@@ -547,7 +585,7 @@ class PipelineTests(unittest.TestCase):
             make_trimmed_snapshots(data_dir)
             before = snapshot_bytes(data_dir)
 
-            # 腾讯日线主源失败 → 自动切东财备源；广度走腾讯榜单，恐贪走公共接口。
+            # 腾讯日线主源失败 → 自动切东财备源；广度走腾讯榜单；情绪指数由站内数据计算，不请求外部接口。
             client = self._client(kline_fail=True)
             report = run_update(
                 data_dir,
@@ -584,9 +622,11 @@ class PipelineTests(unittest.TestCase):
 
             fear = load_snapshot_from(data_dir, "fear-greed.json")
             self.assertEqual(fear["date"], "2026-12-25")
-            self.assertEqual(fear["value"], 52.8)
-            self.assertEqual(fear["status"], "中性")
-            self.assertIn("聚变智研", fear["source"])
+            self.assertTrue(0 <= fear["value"] <= 100)
+            self.assertEqual(fear["status"], status_for_value(fear["value"]))
+            self.assertIn("自建", fear["source"])
+            self.assertEqual(len(fear["components"]), 4)
+            self.assertEqual(fear["method"]["version"], "emotion-v1")
             self.assertEqual(fear["asOf"], "2026-12-25")
 
             manifest = load_snapshot_from(data_dir, "manifest.json")
@@ -605,7 +645,8 @@ class PipelineTests(unittest.TestCase):
             self.assertIn("eastmoney_kline/2026-12-26/sh000001.json", raw_files)
             self.assertIn("eastmoney_kline/2026-12-26/sz399006.json", raw_files)
             self.assertIn("tencent_rank_snapshot/2026-12-26/sentiment.json", raw_files)
-            self.assertIn("fusionintel_public/2026-12-26/fear-greed.json", raw_files)
+            self.assertEqual(len(raw_files), 3)
+            self.assertFalse(any("fusionintel" in url for url in client.calls))
 
             after_first = snapshot_bytes(data_dir)
 
@@ -645,7 +686,7 @@ class PipelineTests(unittest.TestCase):
             data_dir = Path(tmp) / "snapshots"
             make_trimmed_snapshots(data_dir)
             before = snapshot_bytes(data_dir)
-            # 探针显示 2026-12-28 已收盘，但上游日线 / 广度 / 恐贪仍停在 12-25（尚未发布）
+            # 探针显示 2026-12-28 已收盘，但上游日线 / 广度仍停在 12-25（尚未发布）
             new_probe = probe_text(date="2026-12-28")
             now = dt.datetime(2026, 12, 28, 12, 0, tzinfo=dt.timezone.utc)
             client = FakeClient(
@@ -656,7 +697,6 @@ class PipelineTests(unittest.TestCase):
                     ("secid=1.000001", fixture_text("eastmoney_kline_sh000001.json")),
                     ("secid=0.399006", fixture_text("eastmoney_kline_sz399006.json")),
                     ("getBoardRankList", realistic_tencent_rank()),
-                    ("fusionintel.net", fixture_text("fusionintel_latest.json")),
                 ]
             )
             pending = run_update(data_dir, client, now=now, slot="1630")
@@ -686,44 +726,29 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(len(client.calls), 1)
             self.assertEqual(snapshot_bytes(data_dir), before)
 
-    def test_fear_greed_mirror_fallback(self) -> None:
+    def test_index_failure_blocks_breadth_and_fear_greed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             data_dir = Path(tmp) / "snapshots"
             make_trimmed_snapshots(data_dir)
+            before = snapshot_bytes(data_dir)
             client = FakeClient(
                 [
                     ("qt.gtimg.cn", fixture_text("tencent_quote_sh000001.txt")),
-                    ("param=sh000001,day", fixture_text("tencent_kline_sh000001.json")),
-                    ("param=sz399006,day", fixture_text("tencent_kline_sz399006.json")),
+                    ("param=sh000001,day", SourceError("腾讯日线不可用")),
+                    ("param=sz399006,day", SourceError("腾讯日线不可用")),
+                    ("secid=1.000001", SourceError("东财日线不可用")),
+                    ("secid=0.399006", SourceError("东财日线不可用")),
                     ("getBoardRankList", realistic_tencent_rank()),
-                    ("mirror.example.invalid", fixture_text("fusionintel_latest.json")),
-                    ("api.fusionintel.net", SourceError("主源超时")),
                 ]
             )
-            report = run_update(
-                data_dir,
-                client,
-                now=self.NOW,
-                slot="1830",
-                fear_sources=[
-                    FearGreedSource(
-                        "fusionintel_public",
-                        "聚变智研 FusionIntel 公共接口",
-                        "https://api.fusionintel.net/v1/public/feargreed/a_stock_macro/latest",
-                    ),
-                    FearGreedSource(
-                        "fusionintel_mirror",
-                        "聚变智研 FusionIntel 镜像接口",
-                        "https://mirror.example.invalid/feargreed/latest",
-                    ),
-                ],
-            )
-            self.assertEqual(report.exit_code, 0, [item.__dict__ for item in report.results])
-            fear = load_snapshot_from(data_dir, "fear-greed.json")
-            self.assertIn("镜像", fear["source"])
-            self.assertEqual(fear["sourceUrl"], "https://mirror.example.invalid/feargreed/latest")
-            self.assertEqual(fear["date"], "2026-12-25")
-
+            report = run_update(data_dir, client, now=self.NOW, slot="1830")
+            self.assertEqual(report.exit_code, 1)
+            by_key = {item.key: item for item in report.results}
+            self.assertEqual(by_key["sh000001"].status, "failed")
+            self.assertEqual(by_key["sentiment"].status, "failed")
+            self.assertEqual(by_key["fear-greed"].status, "failed")
+            self.assertFalse(any("fusionintel" in url for url in client.calls))
+            self.assertEqual(snapshot_bytes(data_dir), before)
 
 def load_snapshot_from(data_dir: Path, rel: str) -> Dict[str, Any]:
     return json.loads((data_dir / rel).read_text(encoding="utf-8"))

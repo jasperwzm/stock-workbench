@@ -1,8 +1,27 @@
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
+import path from 'node:path';
 
 const BASE = 'http://127.0.0.1:4321/stock-workbench';
 const STORAGE_KEY = 'stock-workbench:screener:v1';
+const snapshotsDir = path.join(process.cwd(), 'data', 'snapshots');
+const manifest = JSON.parse(
+  fs.readFileSync(path.join(snapshotsDir, 'manifest.json'), 'utf8'),
+) as { dataCutoff: string };
+const sentimentSnapshot = JSON.parse(
+  fs.readFileSync(path.join(snapshotsDir, 'sentiment.json'), 'utf8'),
+) as { rows: unknown[][] };
+const CUTOFF = manifest.dataCutoff;
+const latestSentiment = sentimentSnapshot.rows[sentimentSnapshot.rows.length - 1] as [
+  string,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+];
+const fmt = (n: number) => new Intl.NumberFormat('zh-CN').format(n);
 
 test('导航与首页（验收 2、6）', async ({ page }) => {
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
@@ -22,8 +41,8 @@ test('导航与首页（验收 2、6）', async ({ page }) => {
   await page.locator('#nav-dropdown-market').getByRole('link', { name: /恐贪指数/ }).click();
   await expect(page).toHaveURL(/\/market\/fear-greed\/$/);
   await expect(page.getByRole('heading', { level: 1, name: '恐贪指数' })).toBeVisible();
-  await expect(page.locator('.data-freshness')).toContainText('2026-12-25');
-  await expect(page.locator('.data-freshness')).toContainText('聚变智研');
+  await expect(page.locator('.data-freshness')).toContainText(CUTOFF);
+  await expect(page.locator('.data-freshness')).toContainText('自建口径');
 
   // 首页：5 个入口、最近复盘 / 最近读书笔记、市场环境入口
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
@@ -236,13 +255,15 @@ test('九个面板可打开 · 情绪面板有数据与范围切换（验收 4�
     '相对强度 RPS',
   ]);
   await page.locator('.panel-card').nth(1).click();
-  await expect(page.locator('.snapshot-grid')).toContainText('713');
-  await expect(page.locator('.snapshot-grid')).toContainText('4,450');
-  await expect(page.locator('.snapshot-grid')).toContainText('29 : 94');
+  await expect(page.locator('.snapshot-grid')).toContainText(fmt(latestSentiment[2]));
+  await expect(page.locator('.snapshot-grid')).toContainText(fmt(latestSentiment[4]));
+  await expect(page.locator('.snapshot-grid')).toContainText(
+    `${latestSentiment[5]} : ${latestSentiment[6]}`,
+  );
   await expect(page.locator('.echart')).toHaveCount(2);
   await page.getByRole('button', { name: '近 3 年' }).click();
   await expect(page.locator('.echart').first()).toHaveAttribute('aria-label', /近 3 年/);
-  await expect(page.locator('.sentiment-range__hint')).toContainText('截至 2026-12-25');
+  await expect(page.locator('.sentiment-range__hint')).toContainText(`截至 ${CUTOFF}`);
 
   for (const [slug, label] of [
     ['valuation', '指数估值表'],

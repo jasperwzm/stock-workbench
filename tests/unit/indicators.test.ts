@@ -52,12 +52,13 @@ describe('均线口径', () => {
 
   it('buildDataset 生成连续年份与 dateIndex；快照校验通过', () => {
     const ds = buildDataset(sh, 'sh');
-    expect(ds.rowCount).toBe(8793);
+    expect(ds.rowCount).toBe(sh.rows.length);
+    expect(ds.rowCount).toBeGreaterThanOrEqual(8793);
     expect(ds.startDate).toBe('1990-12-19');
-    expect(ds.endDate).toBe('2026-12-25');
+    expect(ds.endDate).toBe(sh.rows[sh.rows.length - 1][0]);
     expect(ds.startYear).toBe(1990);
-    expect(ds.endYear).toBe(2026);
-    expect(ds.dateIndex.get('2026-12-25')).toBe(ds.rowCount - 1);
+    expect(ds.endYear).toBe(Number(ds.endDate.slice(0, 4)));
+    expect(ds.dateIndex.get(ds.endDate)).toBe(ds.rowCount - 1);
     expect(validateSnapshot(sh)).toEqual([]);
     expect(validateSnapshot(sz)).toEqual([]);
   });

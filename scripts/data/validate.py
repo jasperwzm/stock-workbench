@@ -291,6 +291,48 @@ def merge_breadth(
 # ---------------------------------------------------------------------------
 
 
+def _validate_components(components: Any) -> None:
+    if not isinstance(components, list) or not components:
+        raise ValidationError("恐贪快照 components 必须是非空数组")
+    weight_sum = 0.0
+    for item in components:
+        if not isinstance(item, dict):
+            raise ValidationError("恐贪快照 component 不是对象")
+        for key in ("key", "name"):
+            if not isinstance(item.get(key), str) or not item[key].strip():
+                raise ValidationError(f"恐贪快照 component 缺 {key}")
+        weight = item.get("weight")
+        if not _is_number(weight) or not 0 < float(weight) <= 1:
+            raise ValidationError(f"恐贪快照 component 权重非法: {weight!r}")
+        weight_sum += float(weight)
+        if not _is_number(item.get("raw")):
+            raise ValidationError("恐贪快照 component raw 非法")
+        score = item.get("score")
+        if not _is_number(score) or not 0 <= float(score) <= 100:
+            raise ValidationError(f"恐贪快照 component score 超出 0–100: {score!r}")
+    if abs(weight_sum - 1.0) > 1e-6:
+        raise ValidationError(f"恐贪快照 component 权重合计必须为 1，实际 {weight_sum}")
+
+
+def _validate_method(method: Any) -> None:
+    if not isinstance(method, dict):
+        raise ValidationError("恐贪快照 method 不是对象")
+    version = method.get("version")
+    if not isinstance(version, str) or not version.strip():
+        raise ValidationError("恐贪快照 method 缺 version")
+    formula = method.get("formula")
+    if not isinstance(formula, str) or not formula.strip():
+        raise ValidationError("恐贪快照 method 缺 formula")
+    weights = method.get("weights")
+    if not isinstance(weights, dict) or not weights:
+        raise ValidationError("恐贪快照 method 缺 weights")
+    for key, weight in weights.items():
+        if not isinstance(key, str) or not _is_number(weight) or not 0 < float(weight) <= 1:
+            raise ValidationError(f"恐贪快照 method 权重非法: {key!r}={weight!r}")
+    if abs(sum(float(value) for value in weights.values()) - 1.0) > 1e-6:
+        raise ValidationError("恐贪快照 method 权重合计必须为 1")
+
+
 def validate_fear_greed_snapshot(payload: Any) -> None:
     if not isinstance(payload, dict):
         raise ValidationError("恐贪快照不是对象")
@@ -309,6 +351,10 @@ def validate_fear_greed_snapshot(payload: Any) -> None:
     source = payload.get("source")
     if not isinstance(source, str) or not source.strip():
         raise ValidationError("恐贪快照缺 source")
+    if "components" in payload:
+        _validate_components(payload.get("components"))
+    if "method" in payload:
+        _validate_method(payload.get("method"))
 
 
 def merge_fear_greed(
@@ -318,9 +364,12 @@ def merge_fear_greed(
     status: str,
     date: str,
     source: str,
-    source_url: str,
     fetched_at: str,
     max_date: Optional[str],
+    source_url: Optional[str] = None,
+    components: Optional[List[Dict[str, Any]]] = None,
+    method: Optional[Dict[str, Any]] = None,
+    note: Optional[str] = None,
 ) -> Tuple[Dict[str, Any], bool]:
     validate_fear_greed_snapshot(existing)
     try:
@@ -332,6 +381,10 @@ def merge_fear_greed(
         raise ValidationError(f"恐贪读数超出 0–100: {value!r}")
     if not isinstance(status, str) or not status.strip():
         raise ValidationError("恐贪状态文字为空")
+    if components is not None:
+        _validate_components(components)
+    if method is not None:
+        _validate_method(method)
     existing_date = str(existing["date"])
     if date < existing_date:
         raise ValidationError(f"恐贪上游日期 {date} 早于现有快照 {existing_date}")
@@ -339,6 +392,9 @@ def merge_fear_greed(
         date == existing_date
         and abs(float(existing["value"]) - float(value)) < 1e-9
         and existing["status"] == status
+        and existing.get("source") == source
+        and (components is None or existing.get("components") == components)
+        and (method is None or existing.get("method") == method)
     ):
         return existing, False
 
@@ -349,6 +405,15 @@ def merge_fear_greed(
     merged["asOf"] = date
     merged["fetchedAt"] = fetched_at
     merged["source"] = source
-    merged["sourceUrl"] = source_url
+    if source_url:
+        merged["sourceUrl"] = source_url
+    else:
+        merged.pop("sourceUrl", None)
+    if components is not None:
+        merged["components"] = copy.deepcopy(components)
+    if method is not None:
+        merged["method"] = copy.deepcopy(method)
+    if note is not None:
+        merged["note"] = note
     validate_fear_greed_snapshot(merged)
     return merged, True

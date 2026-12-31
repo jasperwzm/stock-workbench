@@ -67,7 +67,7 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
           </div>
           <div class="grid grid-cols-[290px_minmax(0,1fr)] items-center gap-8 border border-line bg-surface px-6 py-5 max-md:grid-cols-1 max-md:gap-5 max-md:px-4 max-md:py-4">
             <div>
-              <p class="text-[0.76rem] leading-[1.5] font-semibold tracking-[0.02em] text-accent-strong">A 股 · 上证宏观恐贪</p>
+              <p class="text-[0.76rem] leading-[1.5] font-semibold tracking-[0.02em] text-accent-strong">A 股 · 自建情绪指数</p>
               <p class="mt-[0.35rem] mb-[0.5rem] font-mono text-[clamp(3.6rem,8vw,5.2rem)] leading-none tabular-nums max-md:text-[3.8rem]">
                 {fearGreed.value}<span class="ml-[0.2em] text-[0.2em] tracking-[0.02em] text-muted">/ 100</span>
               </p>
@@ -100,7 +100,7 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
               <p class="mt-[0.7rem] text-[0.78rem] leading-[1.8] text-ink-soft">数值越高越贪婪，越低越恐惧。一期只看最新值，没有历史曲线。</p>
             </div>
           </div>
-          <p class="mt-[0.9rem] text-[0.74rem] leading-[1.75] text-faint">来源：{fearGreed.source} · 数据日期：{fearGreed.date} · 不是韭圈儿口径，两套数值不混用。</p>
+          <p class="mt-[0.9rem] text-[0.74rem] leading-[1.75] text-faint">来源：{fearGreed.source} · 数据日期：{fearGreed.date} · 自建口径，与外部恐贪指数数值不可直接比较。</p>
         </section>
       )
     }

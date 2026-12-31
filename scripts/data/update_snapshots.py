@@ -6,8 +6,9 @@
     python3 -m scripts.data.update_snapshots --slot 1830 --raw-dir /tmp/raw
 
 规则：
-- 四项数据（上证 / 创业板日线、市场广度、恐贪最新值）全部抓取并校验通过才写文件；
+- 四项数据（上证 / 创业板日线、市场广度、自建情绪指数）全部抓取 / 计算并校验通过才写文件；
   任一失败不覆盖任何旧快照，退出码 1（原始响应仍按 --raw-dir 留档便于排查）。
+- 自建情绪指数不依赖外部接口，由当日上证日线与市场广度快照按固定口径计算（见 fear_greed.py）。
 - 16:30 档（--slot 1630）允许上游尚未发布当日数据：该数据集保持旧值、退出码 0，
   提醒 18:30 再补；18:30 档（默认）仍未发布视为失败，退出码 1。
 - 重复运行同一天幂等：已有当日数据或校验后无新增时不重写文件。
@@ -24,14 +25,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from .fear_greed import compute_fear_greed
 from .http import HttpClient, SourceError
 from .sources import (
-    FearGreedSource,
     RawResponse,
     TradeProbe,
     breadth_sources,
-    default_fear_greed_sources,
-    fetch_fear_greed,
     fetch_trade_probe,
     index_sources,
 )
@@ -183,7 +182,7 @@ def _build_manifest(
         {
             "path": FEAR_GREED_PATH,
             "kind": "fear-greed-latest",
-            "name": "A 股上证宏观恐贪（最新值）",
+            "name": "A 股情绪指数（自建口径）",
             "date": fear["date"],
             "rowCount": 1,
             "source": fear.get("source") or entry.get("source"),
@@ -212,7 +211,6 @@ def run_update(
     raw_dir: Optional[Path] = None,
     index_chain_factory: Optional[Callable[[str], Sequence[Tuple[str, Any]]]] = None,
     breadth_chain: Optional[Sequence[Tuple[str, Any]]] = None,
-    fear_sources: Optional[Sequence[FearGreedSource]] = None,
     probe_fn: Optional[Callable[[Any], TradeProbe]] = None,
 ) -> UpdateReport:
     now = now or _dt.datetime.now(_dt.timezone.utc)
@@ -223,7 +221,6 @@ def run_update(
 
     index_chain_factory = index_chain_factory or (lambda code: index_sources(code))
     breadth_chain = breadth_chain or breadth_sources()
-    fear_sources = fear_sources or default_fear_greed_sources()
     probe_fn = probe_fn or fetch_trade_probe
 
     # 读取现有文件。任一缺失 / 损坏都直接失败且不写盘。
@@ -382,13 +379,16 @@ def run_update(
     # ------------------------------------------------------------------
     sentiment_payload = existing_sentiment
     sentiment_changed = False
+    sentiment_status = "failed"
     if expected_date is None:
         report.add(DatasetResult("sentiment", "failed", "无法确定交易日，未更新广度"))
     elif index_failed or index_pending:
         message = "指数日线尚未确认当日数据，暂不更新市场广度"
         status = "pending" if allow_pending and not index_failed else "failed"
+        sentiment_status = status
         report.add(DatasetResult("sentiment", status, message))
     elif existing_sentiment["end"] == expected_date:
+        sentiment_status = "unchanged"
         report.add(DatasetResult("sentiment", "unchanged", f"已有 {expected_date} 数据", existing_sentiment.get("source")))
     elif existing_sentiment["end"] > expected_date:
         report.add(DatasetResult("sentiment", "failed", f"现有广度截止日 {existing_sentiment['end']} 晚于交易日 {expected_date}"))
@@ -411,6 +411,7 @@ def run_update(
                 sentiment_payload = merged
                 sentiment_changed = changed
                 status = "updated" if changed else "unchanged"
+                sentiment_status = status
                 message = (
                     f"追加至 {merged['end']}（{merged['rowCount']} 行）"
                     if changed
@@ -425,62 +426,54 @@ def run_update(
             report.add(DatasetResult("sentiment", "failed", "；".join(errors) or "无可用来源"))
 
     # ------------------------------------------------------------------
-    # 3. 恐贪最新值
+    # 3. 自建情绪指数（原恐贪面板）：由当日上证日线 + 市场广度按期计算
     # ------------------------------------------------------------------
     fear_payload = existing_fear
     fear_changed = False
     if expected_date is None:
-        report.add(DatasetResult("fear-greed", "failed", "无法确定交易日，未更新恐贪"))
+        report.add(DatasetResult("fear-greed", "failed", "无法确定交易日，未更新情绪指数"))
     elif existing_fear["date"] == expected_date:
         report.add(DatasetResult("fear-greed", "unchanged", f"已有 {expected_date} 数据", existing_fear.get("source")))
+    elif (
+        index_status["sh000001"] in ("failed", "pending")
+        or sentiment_status in ("failed", "pending")
+        or index_payloads["sh000001"]["end"] != expected_date
+        or sentiment_payload["end"] != expected_date
+    ):
+        status = "pending" if allow_pending and not index_failed and sentiment_status != "failed" else "failed"
+        message = "上证日线或市场广度尚未确认当日数据，暂不计算情绪指数"
+        report.add(DatasetResult("fear-greed", status, message))
     else:
-        errors = []
-        stale_dates: List[str] = []
-        accepted = False
-        for source in fear_sources:
-            try:
-                fetched = fetch_fear_greed(client, source)
-                _archive_raw_for_dataset(raw_dir, fetched.raw, today, "fear-greed", report)
-                if fetched.date < expected_date:
-                    stale_dates.append(fetched.date)
-                    errors.append(f"{source.key}: 上游最新仅到 {fetched.date}，未到 {expected_date}")
-                    continue
-                merged, changed = merge_fear_greed(
-                    existing_fear,
-                    value=fetched.value,
-                    status=fetched.status,
-                    date=fetched.date,
-                    source=fetched.raw.source_name,
-                    source_url=source.url,
-                    fetched_at=fetched_at,
-                    max_date=today,
-                )
-                fear_payload = merged
-                fear_changed = changed
-                status = "updated" if changed else "unchanged"
-                message = (
-                    f"更新至 {merged['date']}（{merged['value']} · {merged['status']}）"
-                    if changed
-                    else f"已有 {expected_date} 数据"
-                )
-                report.add(DatasetResult("fear-greed", status, message, fetched.raw.source_name))
-                accepted = True
-                break
-            except Exception as exc:
-                errors.append(f"{source.key}: {_friendly_error(exc)}")
-        if not accepted:
-            if stale_dates:
-                latest_stale = max(stale_dates)
-                status = "pending" if allow_pending else "failed"
-                report.add(
-                    DatasetResult(
-                        "fear-greed",
-                        status,
-                        f"上游尚未发布 {expected_date} 数据（最新 {latest_stale}）",
-                    )
-                )
-            else:
-                report.add(DatasetResult("fear-greed", "failed", "；".join(errors) or "无可用来源"))
+        try:
+            computed = compute_fear_greed(
+                index_payloads["sh000001"],
+                sentiment_payload,
+                date=expected_date,
+                fetched_at=fetched_at,
+            )
+            merged, changed = merge_fear_greed(
+                existing_fear,
+                value=computed["value"],
+                status=computed["status"],
+                date=computed["date"],
+                source=computed["source"],
+                fetched_at=fetched_at,
+                max_date=today,
+                components=computed["components"],
+                method=computed["method"],
+                note=computed["note"],
+            )
+            fear_payload = merged
+            fear_changed = changed
+            status = "updated" if changed else "unchanged"
+            message = (
+                f"更新至 {merged['date']}（{merged['value']} · {merged['status']}）"
+                if changed
+                else f"已有 {expected_date} 数据"
+            )
+            report.add(DatasetResult("fear-greed", status, message, computed["source"]))
+        except Exception as exc:
+            report.add(DatasetResult("fear-greed", "failed", _friendly_error(exc)))
 
     # ------------------------------------------------------------------
     # 写盘：任何失败都不覆盖旧快照

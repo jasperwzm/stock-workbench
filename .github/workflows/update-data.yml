@@ -1,6 +1,6 @@
 name: Update Market Data
 
-# 交易日盘后更新四项公开快照：上证 / 创业板日线、市场广度、聚变智研恐贪最新值。
+# 交易日盘后更新四项公开快照：上证 / 创业板日线、市场广度、自建 A 股情绪指数。
 # - 主调度：Cloudflare Cron（2C-3）通过 workflow_dispatch 触发 16:30 / 18:30 两档；
 # - 兜底：Actions schedule 低频触发（周一至周五，节假日由交易日探针判定，不按工作日硬更新）；
 # - 手动补跑：Actions 页面 Run workflow，可选档位与回放时间。
@@ -84,8 +84,6 @@ jobs:
           SLOT: ${{ steps.slot.outputs.slot }}
           NOW: ${{ steps.slot.outputs.now }}
           RAW_DIR: ${{ runner.temp }}/raw
-          # 可选同口径镜像；未配置时只走聚变智研公共接口，不自动切到韭圈儿等其他口径。
-          FEAR_GREED_FALLBACK_URL: ${{ vars.FEAR_GREED_FALLBACK_URL }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"

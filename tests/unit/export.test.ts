@@ -7,11 +7,17 @@ import { createDefaultState } from '../../src/lib/screener/config';
 import { buildYearlyCsv, describeResultForAria, safeFilename } from '../../src/lib/screener/export';
 import type { IndexDataset, IndexId, RawIndexSnapshot } from '../../src/lib/screener/types';
 
+// 与 2026-12-25 的 golden 年份数对齐；自动更新继续追加历史行后这些断言仍保持稳定。
+function sliceTo(raw: RawIndexSnapshot, end: string): RawIndexSnapshot {
+  const rows = raw.rows.filter(([date]) => date <= end);
+  return { ...raw, rows, rowCount: rows.length, end: rows[rows.length - 1][0] };
+}
+
 let datasets: Record<IndexId, IndexDataset>;
 beforeAll(() => {
   datasets = buildDatasets({
-    sh: shRaw as unknown as RawIndexSnapshot,
-    sz: szRaw as unknown as RawIndexSnapshot,
+    sh: sliceTo(shRaw as unknown as RawIndexSnapshot, '2026-12-25'),
+    sz: sliceTo(szRaw as unknown as RawIndexSnapshot, '2026-12-25'),
   });
 });
 

@@ -3,13 +3,12 @@
 统一约定：
 - 每个适配器只负责把上游响应整理成标准结构，并附带原始响应（用于按日期留档）；
 - 上游异常、字段缺失、结构不对统一抛 SourceError，由上层按主备源顺序切换；
-- 不把任何密钥写进仓库；聚变智研公共接口免 Key。
+- 不把任何密钥写进仓库；只使用免 Key 的公开行情接口。
 """
 from __future__ import annotations
 
 import json
 import math
-import os
 import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
@@ -58,15 +57,6 @@ class BreadthCounts:
 @dataclass
 class BreadthFetchResult:
     counts: BreadthCounts
-    raw: RawResponse
-
-
-@dataclass
-class FearGreedData:
-    value: float
-    status: str
-    date: str
-    price: Optional[float]
     raw: RawResponse
 
 
@@ -491,84 +481,6 @@ def fetch_eastmoney_clist(client: HttpClient) -> BreadthFetchResult:
     return BreadthFetchResult(
         counts=counts,
         raw=RawResponse(EASTMONEY_CLIST_KEY, EASTMONEY_CLIST_NAME, EASTMONEY_CLIST_URL, raw_payload),
-    )
-
-
-# ---------------------------------------------------------------------------
-# 聚变智研恐贪最新值
-# ---------------------------------------------------------------------------
-
-FEAR_GREED_PRIMARY_KEY = "fusionintel_public"
-FEAR_GREED_PRIMARY_NAME = "聚变智研 FusionIntel 公共接口"
-FEAR_GREED_SOURCE_URL = "https://fusionintel.net/docs"
-FEAR_GREED_PUBLIC_URL = "https://api.fusionintel.net/v1/public/feargreed/a_stock_macro/latest"
-
-
-@dataclass
-class FearGreedSource:
-    key: str
-    name: str
-    url: str
-
-
-def default_fear_greed_sources() -> List[FearGreedSource]:
-    """主源为聚变智研公开接口；可选镜像通过环境变量 FEAR_GREED_FALLBACK_URL 配置。
-    不自动切到韭圈儿等不同口径来源，避免数值混用。
-    """
-    sources = [FearGreedSource(FEAR_GREED_PRIMARY_KEY, FEAR_GREED_PRIMARY_NAME, FEAR_GREED_PUBLIC_URL)]
-    mirror = os.environ.get("FEAR_GREED_FALLBACK_URL", "").strip()
-    if mirror:
-        sources.append(
-            FearGreedSource(
-                "fusionintel_mirror",
-                "聚变智研 FusionIntel 镜像接口",
-                mirror,
-            )
-        )
-    return sources
-
-
-def fetch_fear_greed(client: HttpClient, source: FearGreedSource) -> FearGreedData:
-    text = client.get(source.url)
-    try:
-        payload = json.loads(text)
-    except ValueError as exc:
-        raise SourceError(f"恐贪接口返回非 JSON: {text[:80]!r}") from exc
-    if not isinstance(payload, dict):
-        raise SourceError("恐贪接口响应不是对象")
-    if payload.get("code") != "shi_feargreedindex" or payload.get("category") != "a_stock_macro":
-        raise SourceError(
-            f"恐贪接口代码 / 分类不对: code={payload.get('code')!r} category={payload.get('category')!r}"
-        )
-    raw_date = payload.get("latest_date")
-    if not isinstance(raw_date, str):
-        raise SourceError("恐贪接口缺 latest_date")
-    try:
-        date = parse_date(raw_date)
-    except ValueError as exc:
-        raise SourceError(f"恐贪接口日期非法: {raw_date!r}") from exc
-    if payload.get("is_stale") is True:
-        raise SourceError("恐贪接口标记数据已过期（is_stale=true）")
-    value = payload.get("feargreed_index")
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise SourceError(f"恐贪读数非数字: {value!r}")
-    if not math.isfinite(float(value)) or not 0 <= float(value) <= 100:
-        raise SourceError(f"恐贪读数超出 0–100: {value!r}")
-    label = payload.get("sentiment_label")
-    if not isinstance(label, str) or not label.strip():
-        raise SourceError("恐贪接口缺状态文字 sentiment_label")
-    price = payload.get("price")
-    price_value: Optional[float] = None
-    if price is not None:
-        if isinstance(price, bool) or not isinstance(price, (int, float)) or not math.isfinite(float(price)) or price <= 0:
-            raise SourceError(f"恐贪接口价格非法: {price!r}")
-        price_value = float(price)
-    return FearGreedData(
-        value=round(float(value), 2),
-        status=label.strip(),
-        date=date,
-        price=price_value,
-        raw=RawResponse(source.key, source.name, source.url, text),
     )
 
 

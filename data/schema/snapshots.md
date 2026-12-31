@@ -11,7 +11,7 @@
 | `data/snapshots/screener/sh000001.json` | 上证指数 日线 `date` + `close` | 8,793 | 1990-12-19 → 2026-12-25 |
 | `data/snapshots/screener/sz399006.json` | 创业板指 日线 `date` + `close` | 4,025 | 2010-06-01 → 2026-12-25 |
 | `data/snapshots/sentiment.json` | 沪深 A 股市场广度日表 | 4,124 | 2010-01-04 → 2026-12-25 |
-| `data/snapshots/fear-greed.json` | 聚变智研 A 股上证宏观恐贪 最新值 | 1 | 2026-12-25 |
+| `data/snapshots/fear-greed.json` | 自建 A 股情绪指数 最新值 | 1 | 2026-12-25 |
 | `data/snapshots/manifest.json` | 截止日、生成日、文件清单、口径定义 | — | — |
 
 ## 筛选台指数快照
@@ -41,16 +41,23 @@
 - 涨 / 平 / 跌：收盘价与上一交易日收盘价比较。涨停 / 跌停按各板块涨跌幅限制（主板 10%、创业板 / 科创板 20%，含 ST）的收盘封板价计算；N / C 开头新股无涨跌幅限制，只计入涨跌家数、不计入涨跌停；不含北交所、剔除停牌。
 - 2026-12-25 最新：上涨 713、平盘 54、下跌 4,450、涨停 29、跌停 94、交易家数 5,217。
 
-## 恐贪快照
+## 恐贪快照（自建 A 股情绪指数）
 
-- 字段：`value`（0–100）、`status`（接口状态文字）、`date`、`scope`、`source`、`sourceUrl`、`asOf`、`fetchedAt`、`note`。
-- 一期只做**最新值**：没有历史曲线、没有时段对比、没有构成因子。
-- 来源：聚变智研 FusionIntel 公共接口（`/v1/public/feargreed/a_stock_macro/latest`）；不是韭圈儿口径，数值不混用，失败时保留旧快照，不自动切到其他口径。可选镜像通过环境变量 `FEAR_GREED_FALLBACK_URL` 配置。
+- 页面入口名称仍为「恐贪指数」，数据结构沿用 `fear-greed.json`；数值是工作台**自建口径**，不是聚变智研或韭圈儿的指数，与其他来源数值不可直接比较。
+- 字段：`value`（0–100）、`status`、`date`、`scope`、`source`、`asOf`、`fetchedAt`、`note`、`method`（`version`、`lookbackTradingDays`、`smoothingDays`、`weights`、`formula`、`bands`）、`components`（四个因子的 `key`、`name`、`weight`、`raw`、`score`）。
+- 口径（`emotion-v1`）：上证日线快照与沪深 A 股市场广度快照按日期对齐，四个因子等权（各 25%）：
+  1. 市场广度：5 日平均上涨家数占比（`up_count / trading_count`）；
+  2. 涨跌停情绪：5 日平均 `(limit_up_count - limit_down_count) / trading_count`；
+  3. 趋势位置：上证收盘相对 60 日均线的乖离率（`close / MA60 - 1`）；
+  4. 20 日动量：上证 20 个交易日涨跌幅（`close / close[-20] - 1`）。
+- 每个因子取当日值在近 750 个交易日（历史不足用全部）自身序列中的百分位（0–100），按权重合成后保留 1 位小数；对齐交易日不足 60 个或当日缺少对齐数据时拒绝计算、保留旧快照。
+- 分档：`<20` 极度恐惧、`20–40` 恐惧、`40–60` 中性、`60–80` 贪婪、`≥80` 极度贪婪。
+- 计算只依赖站内上证日线快照与市场广度快照，不请求外部接口；一期只展示最新值，不做历史曲线 / 时段对比。
 
 ## 校验
 
 `tests/unit/snapshot.test.ts` 与 `tests/unit/indicators.test.ts` 校验行数、首尾日期、来源分段、字段完整性；`validateSnapshot()` 会拦住非递增日期、缺 close、rowCount 不符等情况。
 
-阶段二数据管道的离线测试（不连外网）：`python3 -m unittest discover -s tests/python -v`（兼容 pytest），fixture 在 `tests/fixtures/datasource/`。`scripts/data/update_snapshots.py` 在任一数据集抓取 / 校验失败时整批不写盘、退出码 1，旧快照与旧截止日保留；`--slot 1630` 允许上游尚未发布当日数据（退出码 0，18:30 再补），`--slot 1830` 仍未发布则失败。
+阶段二数据管道的离线测试（不连外网）：`python3 -m unittest discover -s tests/python -v`（兼容 pytest），fixture 在 `tests/fixtures/datasource/`。`scripts/data/update_snapshots.py` 在任一数据集抓取 / 校验 / 计算失败时整批不写盘、退出码 1，旧快照与旧截止日保留；`--slot 1630` 允许上游尚未发布当日数据（退出码 0，18:30 再补），`--slot 1830` 仍未发布则失败。
 
 自动更新 workflow（`.github/workflows/update-data.yml`）：`workflow_dispatch` 手动 / Cloudflare Cron 派发传 `slot=1630|1830`；`schedule` 08:30 / 10:30 UTC（16:30 / 18:30 Asia/Shanghai）周一至周五兜底，节假日由交易日探针判定。抓取 / 校验失败时退出码非 0、不提交、不覆盖旧快照；成功后只允许提交本目录 5 份快照 / 元数据文件，推送前重新 `git fetch origin main` 对齐并在冲突时重跑（普通 push，不 force-push）；因默认 `GITHUB_TOKEN` 推送不触发下游 `push` workflow，提交后显式 `workflow_dispatch` 派发 `deploy.yml` 发布页面。原始响应只写 runner 临时目录（`--raw-dir ${{ runner.temp }}/raw`），不进仓库。
