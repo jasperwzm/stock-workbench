@@ -19,6 +19,25 @@ const rpsSnapshot = JSON.parse(
   strongCounts: Record<string, number>;
   rows: unknown[][];
 };
+const panoramaSnapshot = JSON.parse(
+  fs.readFileSync(path.join(snapshotsDir, 'panorama.json'), 'utf8'),
+) as {
+  date: string;
+  latest: {
+    aboveMa20: number;
+    aboveMa60: number;
+    aboveMa120: number;
+    aboveMa250: number;
+    upRatio: number;
+    medianReturn: number;
+    newHigh250: number;
+    newLow250: number;
+    totalAmount: number;
+    amountMa250: number;
+    amountTop1Share: number;
+    amountTop10Share: number;
+  };
+};
 const CUTOFF = manifest.dataCutoff;
 const latestSentiment = sentimentSnapshot.rows[sentimentSnapshot.rows.length - 1] as [
   string,
@@ -207,7 +226,8 @@ test('筛选台：一键多头排列与 CSV / PNG / JSON 导入导出（验收 3
   const text = fs.readFileSync(csvPath, 'utf8');
   expect(text.includes('视图')).toBe(true);
   expect(text).toContain('合计');
-  expect(text).toContain('2026*');
+  const cutoffYear = CUTOFF.slice(0, 4);
+  expect(text).toContain(CUTOFF < `${cutoffYear}-12-31` ? `${cutoffYear}*` : `${cutoffYear},`);
 
   const pngDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出 PNG' }).click();
@@ -248,8 +268,8 @@ test('筛选台：一键多头排列与 CSV / PNG / JSON 导入导出（验收 3
 test('九个面板可打开 · 情绪面板有数据与范围切换（验收 4）', async ({ page }) => {
   await page.goto(`${BASE}/market/`, { waitUntil: 'networkidle' });
   await expect(page.locator('.panel-card')).toHaveCount(9);
-  await expect(page.locator('.panel-card .tag--live')).toHaveCount(3);
-  await expect(page.locator('.panel-card .tag--placeholder')).toHaveCount(6);
+  await expect(page.locator('.panel-card .tag--live')).toHaveCount(4);
+  await expect(page.locator('.panel-card .tag--placeholder')).toHaveCount(5);
   const names = await page.locator('.panel-card__name').allInnerTexts();
   expect(names).toEqual([
     '恐贪指数',
@@ -276,7 +296,6 @@ test('九个面板可打开 · 情绪面板有数据与范围切换（验收 4�
   for (const [slug, label] of [
     ['valuation', '指数估值表'],
     ['sector-heatmap', '板块热力图'],
-    ['panorama', '市场全景图'],
     ['temperature', '四市场温度计'],
     ['overall', '市场整体概况'],
     ['us', '美股面板'],
@@ -286,6 +305,45 @@ test('九个面板可打开 · 情绪面板有数据与范围切换（验收 4�
     await expect(page.locator('.placeholder-box')).toContainText('口径待定，暂未接入');
     await expect(page.locator('.panel-pill')).toHaveCount(9);
   }
+});
+
+test('市场全景图：最新读数、五张历史图与范围切换', async ({ page }) => {
+  await page.goto(`${BASE}/market/panorama/`, { waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { level: 1, name: '市场全景图' })).toBeVisible();
+  await expect(page.locator('.data-freshness')).toContainText(panoramaSnapshot.date);
+
+  const latest = panoramaSnapshot.latest;
+  const latestSection = page.locator('section[aria-labelledby="panorama-live-title"]');
+  await expect(latestSection).toContainText(`${latest.aboveMa20.toFixed(1)}%`);
+  await expect(latestSection).toContainText(`${latest.aboveMa60.toFixed(1)}%`);
+  const snapshot = page.locator('.snapshot-grid');
+  await expect(snapshot).toContainText(`${latest.upRatio.toFixed(1)}%`);
+  const medianText = `${latest.medianReturn > 0 ? '+' : ''}${latest.medianReturn.toFixed(2)}%`;
+  await expect(snapshot).toContainText(medianText);
+  await expect(snapshot).toContainText(fmt(latest.newHigh250));
+  await expect(snapshot).toContainText(fmt(latest.newLow250));
+  await expect(snapshot).toContainText(`${latest.amountTop1Share.toFixed(1)}%`);
+  await expect(snapshot).toContainText(`${latest.amountTop10Share.toFixed(1)}%`);
+
+  await expect(page.locator('.echart')).toHaveCount(5);
+  const hint = page.locator('.panorama-range__hint');
+  await expect(hint).toContainText(`截至 ${CUTOFF}`);
+  await expect(hint).toContainText('个交易日');
+  await expect(page.locator('.echart').first()).toHaveAttribute('aria-label', /近 1 年/);
+  await page.locator('.echart').first().scrollIntoViewIfNeeded();
+  await expect(page.locator('.echart canvas').first()).toBeVisible();
+
+  await page.getByRole('button', { name: '近 3 年' }).click();
+  await expect(page.locator('.echart').first()).toHaveAttribute('aria-label', /近 3 年/);
+  await page.getByRole('button', { name: '全部' }).click();
+  await expect(page.locator('.echart').first()).toHaveAttribute('aria-label', /全部/);
+  await expect(hint).toContainText('全部数据');
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  // ECharts 在 ResizeObserver 回调里随容器缩放 canvas，等布局稳定后再断言无横向溢出。
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+    .toBe(true);
 });
 
 test('相对强度 RPS：概览、筛选、搜索、排序与分页', async ({ page }) => {

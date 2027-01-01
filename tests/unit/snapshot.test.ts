@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import manifest from '../../data/snapshots/manifest.json';
 import fearGreed from '../../data/snapshots/fear-greed.json';
+import panorama from '../../data/snapshots/panorama.json';
 import rps from '../../data/snapshots/rps.json';
 import sentiment from '../../data/snapshots/sentiment.json';
 import sh from '../../data/snapshots/screener/sh000001.json';
 import sz from '../../data/snapshots/screener/sz399006.json';
 import { latestSentiment, parseSentimentRows } from '../../src/lib/sentiment';
 import { parseRpsSnapshot } from '../../src/lib/rps';
+import {
+  PANORAMA_COLUMNS,
+  PANORAMA_METRIC_COLUMNS,
+  parsePanoramaSnapshot,
+  type PanoramaMetrics,
+} from '../../src/lib/panorama';
 
 const cutoff = manifest.dataCutoff;
 
@@ -44,7 +51,7 @@ describe('数据快照', () => {
   });
 
   it('快照与 manifest 带 source / asOf / fetchedAt 元数据', () => {
-    for (const payload of [sh, sz, sentiment, fearGreed]) {
+    for (const payload of [sh, sz, sentiment, fearGreed, panorama]) {
       expect(payload.source).toBeTruthy();
       expect(payload.asOf).toBe(cutoff);
       expect(payload.fetchedAt).toBeTruthy();
@@ -146,5 +153,55 @@ describe('数据快照', () => {
     expect(manifestEntry?.kind).toBe('rps-daily');
     expect(manifestEntry?.date).toBe(cutoff);
     expect(manifestEntry?.rowCount).toBe(rps.rankedCount);
+  });
+
+  it('市场全景快照：历史列顺序、日期递增、latest 与末行一致', () => {
+    expect(panorama.kind).toBe('market-panorama');
+    expect(panorama.date).toBe(cutoff);
+    expect(panorama.asOf).toBe(cutoff);
+    expect(panorama.fetchedAt).toBeTruthy();
+    expect(panorama.method.version).toBe('panorama-v1');
+    expect(panorama.history.columns).toEqual([...PANORAMA_COLUMNS]);
+    expect(panorama.activeCount).toBeLessThanOrEqual(panorama.universeCount);
+    expect(panorama.latest.date).toBe(cutoff);
+    expect(panorama.latest.samples.active).toBe(panorama.activeCount);
+
+    const parsed = parsePanoramaSnapshot(panorama);
+    expect(parsed).not.toBeNull();
+    const rows = parsed!.rows;
+    expect(rows.length).toBe(panorama.history.rows.length);
+    expect(rows.length).toBeGreaterThanOrEqual(4128);
+    expect(rows[0].date).toBe('2010-01-04');
+    expect(rows[rows.length - 1].date).toBe(cutoff);
+    expect(rows.every((row, i) => i === 0 || rows[i - 1].date < row.date)).toBe(true);
+    expect(rows[248].amountMa250).toBeNull();
+    expect(rows[249].amountMa250).not.toBeNull();
+    expect(rows[rows.length - 1].amountMa250).not.toBeNull();
+
+    const latest = panorama.latest as unknown as Record<string, unknown>;
+    for (const column of PANORAMA_METRIC_COLUMNS) {
+      expect(parsed!.latest[column as keyof PanoramaMetrics]).toBe(latest[column]);
+    }
+    for (const row of rows) {
+      for (const key of ['aboveMa20', 'aboveMa60', 'aboveMa120', 'aboveMa250', 'upRatio'] as const) {
+        expect(row[key] === null || (row[key]! >= 0 && row[key]! <= 100)).toBe(true);
+      }
+      expect(row.newHigh250 === null || (Number.isInteger(row.newHigh250) && row.newHigh250 >= 0)).toBe(true);
+      expect(row.newLow250 === null || (Number.isInteger(row.newLow250) && row.newLow250 >= 0)).toBe(true);
+      expect(row.totalAmount === null || row.totalAmount >= 0).toBe(true);
+      for (const key of ['amountTop1Share', 'amountTop10Share'] as const) {
+        expect(row[key] === null || (row[key]! >= 0 && row[key]! <= 100)).toBe(true);
+      }
+    }
+    for (const key of Object.keys(panorama.latest.samples) as Array<keyof typeof panorama.latest.samples>) {
+      expect(Number.isInteger(panorama.latest.samples[key])).toBe(true);
+      expect(panorama.latest.samples[key]).toBeGreaterThanOrEqual(0);
+    }
+    const manifestEntry = manifest.files.find((file) => file.path === 'panorama.json');
+    expect(manifestEntry?.kind).toBe('market-panorama');
+    expect(manifestEntry?.date).toBe(cutoff);
+    expect(manifestEntry?.start).toBe('2010-01-04');
+    expect(manifestEntry?.end).toBe(cutoff);
+    expect(manifestEntry?.rowCount).toBe(rows.length);
   });
 });

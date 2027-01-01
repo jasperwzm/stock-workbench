@@ -6,12 +6,22 @@ import DataNotes from '../../components/DataNotes.astro';
 import PanelSwitcher from '../../components/PanelSwitcher.astro';
 import SentimentCharts from '../../islands/SentimentCharts';
 import FearGreedChart from '../../islands/FearGreedChart';
+import PanoramaCharts from '../../islands/PanoramaCharts';
 import RpsTable from '../../islands/RpsTable';
 import { MARKET_PANELS } from '../../lib/market-panels';
 import { fmtCount, latestSentiment, limitRatioLabel, parseSentimentRows } from '../../lib/sentiment';
+import {
+  amountVsAverage,
+  fmtAmountAuto,
+  fmtPct,
+  fmtSignedPct,
+  parsePanoramaSnapshot,
+  signedTone,
+} from '../../lib/panorama';
 import manifest from '../../../data/snapshots/manifest.json';
 import fearGreed from '../../../data/snapshots/fear-greed.json';
 import sentimentRaw from '../../../data/snapshots/sentiment.json';
+import panoramaRaw from '../../../data/snapshots/panorama.json';
 
 export function getStaticPaths() {
   return MARKET_PANELS.map((panel) => ({ params: { slug: panel.slug }, props: { panel } }));
@@ -21,6 +31,18 @@ const { panel } = Astro.props;
 const sentimentRows = parseSentimentRows(sentimentRaw as { rows: unknown[][] });
 const latest = latestSentiment(sentimentRows);
 const value = Math.max(0, Math.min(100, fearGreed.value));
+const panorama = panel.slug === 'panorama' ? parsePanoramaSnapshot(panoramaRaw) : null;
+const maRows = panorama
+  ? [
+      { label: 'MA20', value: panorama.latest.aboveMa20, sample: panorama.samples.ma20 },
+      { label: 'MA60', value: panorama.latest.aboveMa60, sample: panorama.samples.ma60 },
+      { label: 'MA120', value: panorama.latest.aboveMa120, sample: panorama.samples.ma120 },
+      { label: 'MA250', value: panorama.latest.aboveMa250, sample: panorama.samples.ma250 },
+    ]
+  : [];
+const medianTone = panorama ? signedTone(panorama.latest.medianReturn) : 'flat';
+const medianToneClass =
+  medianTone === 'up' ? 'text-up' : medianTone === 'down' ? 'text-down' : 'text-ink';
 ---
 
 <BaseLayout title={panel.name} description={`${panel.name} · ${panel.tagline}`}>
@@ -172,6 +194,101 @@ const value = Math.max(0, Math.min(100, fearGreed.value));
           </div>
           <RpsTable client:load />
         </section>
+      )
+    }
+
+    {
+      panel.slug === 'panorama' && panorama && (
+        <>
+          <section class="mt-[2.3rem]" aria-labelledby="panorama-live-title">
+            <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
+              <h2 id="panorama-live-title" class="text-[1.35rem]">最新读数</h2>
+              <p class="text-[0.82rem] text-muted">最新交易日 · 盘后日频</p>
+            </div>
+
+            <div class="grid grid-cols-[290px_minmax(0,1fr)] items-stretch gap-8 border border-line bg-surface px-6 py-5 max-md:grid-cols-1 max-md:gap-5 max-md:px-4 max-md:py-4">
+              <div class="flex flex-col">
+                <p class="text-[0.76rem] leading-[1.5] font-semibold tracking-[0.02em] text-accent-strong">A 股 · 站上 MA20 占比</p>
+                <p class="mt-[0.35rem] mb-[0.5rem] font-mono text-[clamp(3.2rem,7vw,4.8rem)] leading-none tabular-nums max-md:text-[3.4rem]">
+                  {fmtPct(panorama.latest.aboveMa20)}
+                </p>
+                <p class="font-mono text-[0.74rem] text-muted">
+                  <time datetime={panorama.date}>{panorama.date}</time> · 有收盘 {fmtCount(panorama.activeCount)} / {fmtCount(panorama.universeCount)} 只
+                </p>
+                <p class="mt-auto pt-4 text-[0.78rem] leading-[1.8] text-ink-soft">均线之上占比越高，说明越多股票站在自身均线之上；它是当日截面，不是上涨概率，也不是买卖信号。</p>
+              </div>
+              <div class="flex flex-col justify-center gap-[0.65rem] border-l border-line-soft pl-6 max-md:border-l-0 max-md:border-t max-md:pl-0 max-md:pt-4">
+                {
+                  maRows.map((item) => (
+                    <div class="grid grid-cols-[3.8rem_minmax(0,1fr)_4.4rem] items-center gap-x-3">
+                      <span class="font-mono text-[0.74rem] text-muted">{item.label} 之上</span>
+                      <div
+                        class="h-[10px] border border-line-soft bg-surface-soft"
+                        role="img"
+                        aria-label={`${item.label} 之上占比 ${fmtPct(item.value)}，有效样本 ${fmtCount(item.sample)} 只`}
+                        title={`有效样本 ${fmtCount(item.sample)} 只`}
+                      >
+                        <div class="h-full bg-ink" style={`width:${Math.max(0, Math.min(100, item.value ?? 0))}%`}></div>
+                      </div>
+                      <span class="text-right font-mono text-[0.86rem] tabular-nums">{fmtPct(item.value)}</span>
+                    </div>
+                  ))
+                }
+              </div>
+            </div>
+
+            <dl class="snapshot-grid m-0 mt-4 grid grid-cols-3 gap-px border border-line bg-line max-md:grid-cols-2">
+              <div class="snapshot-card border-l-2 border-l-line-soft bg-surface px-4 py-[0.9rem]">
+                <dt class="text-[0.74rem] text-muted">上涨家数占比</dt>
+                <dd class="mt-[0.2rem] font-mono text-[1.95rem] leading-[1.25] tabular-nums max-md:text-[1.6rem]">{fmtPct(panorama.latest.upRatio)}</dd>
+                <p class="mt-[0.3rem] text-[0.72rem] text-muted">有效样本 {fmtCount(panorama.samples.upPairs)} 只</p>
+              </div>
+              <div class="snapshot-card border-l-2 border-l-line-soft bg-surface px-4 py-[0.9rem]">
+                <dt class="text-[0.74rem] text-muted">中位数涨幅</dt>
+                <dd class={`mt-[0.2rem] font-mono text-[1.95rem] leading-[1.25] tabular-nums max-md:text-[1.6rem] ${medianToneClass}`}>{fmtSignedPct(panorama.latest.medianReturn)}</dd>
+                <p class="mt-[0.3rem] text-[0.72rem] text-muted">全市场个股当日涨跌幅中位数</p>
+              </div>
+              <div class="snapshot-card border-l-2 border-l-up bg-surface px-4 py-[0.9rem]">
+                <dt class="text-[0.74rem] text-muted">250 日新高</dt>
+                <dd class="mt-[0.2rem] font-mono text-[1.95rem] leading-[1.25] tabular-nums text-up max-md:text-[1.6rem]">
+                  {panorama.latest.newHigh250 === null ? '—' : fmtCount(panorama.latest.newHigh250)}
+                </dd>
+                <p class="mt-[0.3rem] text-[0.72rem] text-muted">有效样本 {fmtCount(panorama.samples.newHighLow)} 只</p>
+              </div>
+              <div class="snapshot-card border-l-2 border-l-down bg-surface px-4 py-[0.9rem]">
+                <dt class="text-[0.74rem] text-muted">250 日新低</dt>
+                <dd class="mt-[0.2rem] font-mono text-[1.95rem] leading-[1.25] tabular-nums text-down max-md:text-[1.6rem]">
+                  {panorama.latest.newLow250 === null ? '—' : fmtCount(panorama.latest.newLow250)}
+                </dd>
+                <p class="mt-[0.3rem] text-[0.72rem] text-muted">收盘价创近 250 日新低的家数</p>
+              </div>
+              <div class="snapshot-card border-l-2 border-l-line-soft bg-surface px-4 py-[0.9rem]">
+                <dt class="text-[0.74rem] text-muted">全市场成交额</dt>
+                <dd class="mt-[0.2rem] font-mono text-[1.75rem] leading-[1.35] tabular-nums max-md:text-[1.45rem]">{fmtAmountAuto(panorama.latest.totalAmount)}</dd>
+                <p class="mt-[0.3rem] text-[0.72rem] text-muted">
+                  250 日均值 {fmtAmountAuto(panorama.latest.amountMa250)} · {amountVsAverage(panorama.latest.totalAmount, panorama.latest.amountMa250)}
+                </p>
+              </div>
+              <div class="snapshot-card border-l-2 border-l-line-soft bg-surface px-4 py-[0.9rem]">
+                <dt class="text-[0.74rem] text-muted">成交额前 1% 占比</dt>
+                <dd class="mt-[0.2rem] font-mono text-[1.95rem] leading-[1.25] tabular-nums max-md:text-[1.6rem]">{fmtPct(panorama.latest.amountTop1Share)}</dd>
+                <p class="mt-[0.3rem] text-[0.72rem] text-muted">前 10% 占比 {fmtPct(panorama.latest.amountTop10Share)}</p>
+              </div>
+            </dl>
+
+            <p class="mt-[0.9rem] text-[0.74rem] leading-[1.75] text-faint">
+              来源：{panorama.source} · 数据日期：{panorama.date} · 范围：{panorama.scope} · 缺失值记「—」不补造
+            </p>
+          </section>
+
+          <section class="mt-[2.3rem]" aria-labelledby="panorama-history-title">
+            <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
+              <h2 id="panorama-history-title" class="text-[1.35rem]">历史走势</h2>
+              <p class="text-[0.82rem] text-muted">五张图 · 盘后日频</p>
+            </div>
+            <PanoramaCharts client:load cutoff={panorama.date} />
+          </section>
+        </>
       )
     }
 
