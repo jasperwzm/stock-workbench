@@ -81,11 +81,12 @@ pnpm build         # 静态构建到 dist/
 pnpm preview       # 预览构建产物
 pnpm test:e2e      # Playwright 验收；本机用系统 Chrome（PW_CHANNEL=chromium 可用自带浏览器）
 pnpm worker:dry-run # 校验 Worker 打包（部署前先跑）
-python3 -m unittest discover -s tests/python  # 数据源 / 备份 / 恢复离线测试
+python3 -m unittest discover -s tests/python  # 数据源 / 行情 / 全景 / 备份 / 恢复离线测试
+python3 -m scripts.market.panorama backfill      # 从 .cache/a-stock 重建市场全景历史快照（一次性 / 回填）
 ```
 
 - 数据快照字段说明见 [data/schema/snapshots.md](./data/schema/snapshots.md)；
-- 指数 / 广度 / 情绪指数快照由 `scripts/data/update_snapshots.py` 自动更新；相对强度 RPS 由 `scripts/rps/` 抓取全市场日 K 并生成 `data/snapshots/rps.json`；全市场日 K 历史以 Parquet 分片存 Cloudflare R2 行情桶（`scripts/market/`：本机缓存一次性导入 `python3 -m scripts.market.bootstrap`，每日盘后工作流读写 R2 增量；本地 `.cache/a-stock/` 仅是开发缓存，不入库）；一期静态快照重跑 `scripts/snapshots/build_snapshots.py --source <日线目录>`；
+- 指数 / 广度 / 情绪指数快照由 `scripts/data/update_snapshots.py` 自动更新；相对强度 RPS 由 `scripts/rps/` 抓取全市场日 K 并生成 `data/snapshots/rps.json`；市场全景图（`data/snapshots/panorama.json`）由 `scripts/market/panorama.py` 从全市场前复权收盘与不复权成交额按 `panorama-v1` 计算，历史一次性 `backfill`，每日盘后随 RPS 同步只追加截止日一行（校验失败不覆盖旧快照）；全市场日 K 历史以 Parquet 分片存 Cloudflare R2 行情桶（`scripts/market/`：本机缓存一次性导入 `python3 -m scripts.market.bootstrap`，每日盘后工作流读写 R2 增量；本地 `.cache/a-stock/` 仅是开发缓存，不入库）；一期静态快照重跑 `scripts/snapshots/build_snapshots.py --source <日线目录>`；
 - 内容放在 `content/`（目录与 frontmatter 约定见阶段一需求分析第六节）；改完 push，Actions 自动发布。
 - 写作列表现有内容均为**示例**，上线前可直接替换。
 - 一期只做浅色；绿色只用于「涨 / 跌」数据语义（红涨绿跌），其余用冷灰纸底 + 黑白灰单色。
