@@ -306,31 +306,37 @@ describe('备份接口 · 受保护下载与月度下载标记', () => {
     const h = await makeHarness();
     active.push(h);
     const zipBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x01, 0x02]);
-    h.r2.seed('monthly/full-2026-11.zip', new Uint8Array([1]));
-    h.r2.seed('monthly/full-2026-12.zip', zipBytes);
+    const currentMonth = shanghaiMonthKey(Date.now());
+    const [year, month] = currentMonth.split('-').map(Number);
+    const previousMonth =
+      month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, '0')}`;
+    const previousKey = `monthly/full-${previousMonth}.zip`;
+    const currentKey = `monthly/full-${currentMonth}.zip`;
+    h.r2.seed(previousKey, new Uint8Array([1]));
+    h.r2.seed(currentKey, zipBytes);
 
     const oldMonth = await worker.fetch(
-      makeRequest('GET', '/api/backup/download?key=monthly%2Ffull-2026-11.zip', h.cookie),
+      makeRequest('GET', `/api/backup/download?key=${encodeURIComponent(previousKey)}`, h.cookie),
       h.env,
     );
     expect(oldMonth.status).toBe(200);
     expect(await oldMonth.arrayBuffer()).toEqual(new Uint8Array([1]).buffer);
     expect(
       sqliteRow<{ month: string }>(h.db, 'SELECT month FROM backup_monthly_downloads'),
-    ).toEqual({ month: '2026-11' });
-    let status = await handleBackupStatus(makeRequest('GET', '/api/backup/status', h.cookie), h.env, NOW);
+    ).toEqual({ month: previousMonth });
+    let status = await handleBackupStatus(makeRequest('GET', '/api/backup/status', h.cookie), h.env, Date.now());
     expect((await status.json()) as Record<string, any>).toMatchObject({
-      monthlyDownload: { month: '2026-12', downloaded: false },
+      monthlyDownload: { month: currentMonth, downloaded: false },
     });
 
     const current = await worker.fetch(
-      makeRequest('GET', '/api/backup/download?key=monthly%2Ffull-2026-12.zip', h.cookie),
+      makeRequest('GET', `/api/backup/download?key=${encodeURIComponent(currentKey)}`, h.cookie),
       h.env,
     );
     expect(current.status).toBe(200);
     expect(current.headers.get('content-type')).toBe('application/zip');
     expect(current.headers.get('content-disposition')).toBe(
-      'attachment; filename="stock-workbench-full-2026-12.zip"',
+      `attachment; filename="stock-workbench-full-${currentMonth}.zip"`,
     );
     expect(current.headers.get('cache-control')).toBe('private, no-store');
     expect(current.headers.get('x-content-type-options')).toBe('nosniff');
@@ -339,16 +345,16 @@ describe('备份接口 · 受保护下载与月度下载标记', () => {
     const row = sqliteRow<{ month: string; downloaded_at: number; size_bytes: number }>(
       h.db,
       'SELECT month, downloaded_at, size_bytes FROM backup_monthly_downloads WHERE month = ?',
-      '2026-12',
+      currentMonth,
     );
-    expect(row?.month).toBe('2026-12');
+    expect(row?.month).toBe(currentMonth);
     expect(row?.size_bytes).toBe(zipBytes.byteLength);
     expect(row?.downloaded_at).toBeTypeOf('number');
 
     status = await handleBackupStatus(makeRequest('GET', '/api/backup/status', h.cookie), h.env, Date.now());
     const body = (await status.json()) as Record<string, any>;
     expect(body.monthlyDownload).toMatchObject({
-      month: shanghaiMonthKey(Date.now()),
+      month: currentMonth,
       downloaded: true,
     });
     expect(body.monthlyDownload.downloadedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
