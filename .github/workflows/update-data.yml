@@ -75,6 +75,9 @@ jobs:
           echo "now=$INPUT_NOW" >> "$GITHUB_OUTPUT"
           echo "档位: $slot"
 
+      - name: Install market data dependencies
+        run: python3 -m pip install -r scripts/requirements.txt
+
       - name: Run offline datasource tests
         run: python3 -m unittest discover -s tests/python
 
@@ -84,6 +87,11 @@ jobs:
           SLOT: ${{ steps.slot.outputs.slot }}
           NOW: ${{ steps.slot.outputs.now }}
           RAW_DIR: ${{ runner.temp }}/raw
+          # 独立行情 R2 桶（stock-workbench-market-data），与备份桶凭据分开。
+          MARKET_R2_ACCOUNT_ID: ${{ secrets.MARKET_R2_ACCOUNT_ID }}
+          MARKET_R2_ACCESS_KEY_ID: ${{ secrets.MARKET_R2_ACCESS_KEY_ID }}
+          MARKET_R2_SECRET_ACCESS_KEY: ${{ secrets.MARKET_R2_SECRET_ACCESS_KEY }}
+          MARKET_R2_BUCKET_NAME: ${{ secrets.MARKET_R2_BUCKET_NAME }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -124,7 +132,8 @@ jobs:
             # 失败（抓取或校验不过）时脚本退出码非 0，本步骤立即失败：不提交、不覆盖旧快照。
             python3 -m scripts.data.update_snapshots "${args[@]}"
             # RPS 依赖刚更新的上证日线截止日；已有当日数据时脚本内部直接跳过，不联网。
-            python3 -m scripts.rps.update_daily --slot "$SLOT"
+            # --store r2：读写独立行情 R2 桶（全市场日 K Parquet 分片 / 滚动窗口 / 清单 / meta）。
+            python3 -m scripts.rps.update_daily --slot "$SLOT" --store r2
 
             status_file="$(mktemp)"
             changed_file="$(mktemp)"

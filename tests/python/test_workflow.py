@@ -40,6 +40,24 @@ class UpdateDataWorkflowTests(unittest.TestCase):
         self.assertNotIn("raw-dir data/", text)
         self.assertNotIn("raw-dir ./", text)
 
+    def test_uses_market_r2_bucket_and_python_dependencies(self) -> None:
+        text = self.text
+        self.assertIn("python3 -m pip install -r scripts/requirements.txt", text)
+        self.assertIn('--store r2', text)
+        self.assertIn(
+            'python3 -m scripts.rps.update_daily --slot "$SLOT" --store r2', text
+        )
+        for secret in (
+            "secrets.MARKET_R2_ACCOUNT_ID",
+            "secrets.MARKET_R2_ACCESS_KEY_ID",
+            "secrets.MARKET_R2_SECRET_ACCESS_KEY",
+            "secrets.MARKET_R2_BUCKET_NAME",
+        ):
+            self.assertIn(secret, text)
+        # 行情桶与备份桶凭据分开，不复用备份 R2 secrets。
+        self.assertNotIn("secrets.R2_BUCKET_NAME", text)
+        self.assertNotIn("secrets.R2_ACCESS_KEY_ID", text)
+
     def test_permissions_and_serial_execution(self) -> None:
         text = self.text
         self.assertIn("permissions:", text)
