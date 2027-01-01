@@ -138,6 +138,19 @@ def _update_manifest(snapshot: Dict[str, Any], manifest_path: Optional[Path] = N
     write_json(manifest_path, manifest)
 
 
+def write_snapshot(
+    snapshot: Dict[str, Any],
+    *,
+    output_path: Path = RPS_PATH,
+    manifest_path: Optional[Path] = None,
+    update_manifest: bool = True,
+) -> None:
+    """把已校验的 RPS 快照写入磁盘，可选更新 manifest。"""
+    write_json(output_path, snapshot)
+    if update_manifest:
+        _update_manifest(snapshot, manifest_path or MANIFEST_PATH)
+
+
 def build_snapshot(
     *,
     cache_dir: Path = DEFAULT_CACHE_DIR,
@@ -147,6 +160,7 @@ def build_snapshot(
     manifest_path: Optional[Path] = None,
     update_manifest: bool = True,
     min_coverage: float = 0.0,
+    write_output: bool = True,
 ) -> Dict[str, Any]:
     calendar = _load_calendar(index_path, cache_dir)
     if not calendar:
@@ -186,9 +200,13 @@ def build_snapshot(
                 f"{cutoff} 只有 {snapshot['rankedCount']} / {universe_count} 只有收盘"
                 f"（覆盖率 {coverage:.1%} < {min_coverage:.0%}），视为上游尚未发布完整行情"
             )
-    write_json(output_path, snapshot)
-    if update_manifest:
-        _update_manifest(snapshot, manifest_path or MANIFEST_PATH)
+    if write_output:
+        write_snapshot(
+            snapshot,
+            output_path=output_path,
+            manifest_path=manifest_path,
+            update_manifest=update_manifest,
+        )
     return snapshot
 
 

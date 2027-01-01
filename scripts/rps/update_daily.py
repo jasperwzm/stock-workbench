@@ -3,9 +3,11 @@
 
 - 截止日取站内上证日线快照的最后一天（由 scripts.data.update_snapshots 先更新）；
 - 若现有 rps.json 已是该截止日且校验通过，直接跳过（幂等，不联网）；
-- 否则用临时缓存抓取全市场近 700 天前复权收盘价（只抓 RPS 需要的最近窗口，不把全量历史写进仓库），
-  生成 data/snapshots/rps.json 并更新 manifest 对应条目；
-- --slot 1630 时若当日行情覆盖不足（上游尚未发布）按「等待 18:30 补跑」处理：退出码 0、保留旧快照；
+- 默认（`--store r2`）从独立行情 R2 桶读取股票清单、前复权滚动窗口与当年不复权分片到临时缓存，
+  只抓取增量日 K（前复权短窗口，检测到除权除息重算时自动回补 420 天），校验通过后把当日
+  raw / qfq / window / universe / meta 写回 R2，再生成 data/snapshots/rps.json 并更新 manifest；
+- 未配置行情 R2 时（本机开发 `--store auto` / `local`）沿用临时缓存抓取近 700 天前复权收盘价；
+- --slot 1630 时若当日行情覆盖不足（上游尚未发布）按「等待 18:30 补跑」处理：退出码 0、保留旧快照与旧 R2 数据；
   --slot 1830 仍覆盖不足视为失败，退出码 1。
 """
 from __future__ import annotations
@@ -18,8 +20,26 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from scripts.rps.build_snapshot import BEIJING, RpsCoverageError, build_snapshot
-from scripts.rps.compute import RpsValidationError, validate_rps_snapshot
+from scripts.market.parquet import ParquetEngine, default_engine
+from scripts.market.store import (
+    MarketStore,
+    market_env_configured,
+    market_store_from_env,
+)
+from scripts.market.sync import (
+    WINDOW_TRADING_DAYS,
+    build_market_artifacts_from_cache,
+    hydrate_cache_from_store,
+    load_meta,
+    upload_artifacts,
+)
+from scripts.rps.build_snapshot import (
+    BEIJING,
+    RpsCoverageError,
+    build_snapshot,
+    write_snapshot,
+)
+from scripts.rps.compute import RpsValidationError, calendar_from_bars, validate_rps_snapshot
 from scripts.rps.fetch_kline import _add_days, run_fetch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,6 +56,16 @@ def _cutoff_from_index(index_path: Path) -> str:
     return str(rows[-1][0])
 
 
+def _calendar_from_index(index_path: Path) -> List[str]:
+    if not index_path.exists():
+        raise RpsValidationError(f"缺少上证日线快照: {index_path}")
+    payload = json.loads(index_path.read_text(encoding="utf-8"))
+    calendar = calendar_from_bars(payload)
+    if not calendar:
+        raise RpsValidationError("上证日线快照没有可用交易日历")
+    return calendar
+
+
 def _existing_is_current(path: Path, cutoff: str) -> bool:
     if not path.exists():
         return False
@@ -47,6 +77,154 @@ def _existing_is_current(path: Path, cutoff: str) -> bool:
     return str(payload.get("date")) == cutoff
 
 
+def _resolve_store(store: Optional[MarketStore], cloud_mode: str) -> Optional[MarketStore]:
+    if store is not None:
+        return store
+    if cloud_mode == "local":
+        return None
+    if cloud_mode == "r2":
+        return market_store_from_env()
+    if cloud_mode == "auto":
+        if market_env_configured():
+            return market_store_from_env()
+        return None
+    raise ValueError(f"未知的 --store 模式: {cloud_mode!r}")
+
+
+def _snapshot_message(snapshot: Dict[str, Any], cutoff: str) -> str:
+    return (
+        f"更新至 {cutoff}：参与排名 {snapshot['rankedCount']} / 全市场 "
+        f"{snapshot['universeCount']} 只，RPS250≥90 {snapshot['strongCounts']['250']} 只"
+    )
+
+
+def _run_local(
+    cache: Path,
+    *,
+    data_dir: Path,
+    cutoff: str,
+    index_path: Path,
+    rps_path: Path,
+    start: str,
+    workers: int,
+    limit: Optional[int],
+    slot: str,
+    min_coverage: float,
+) -> Dict[str, Any]:
+    rc = run_fetch(
+        cache,
+        workers=workers,
+        limit=limit,
+        start=start,
+        reuse_universe=False,
+        qfq_only=True,
+        incremental=True,
+    )
+    if rc != 0:
+        raise RuntimeError(f"全市场日 K 抓取未全部成功，保留旧 RPS 快照（{cache / 'fetch-status.json'}）")
+    try:
+        snapshot = build_snapshot(
+            cache_dir=cache,
+            cutoff=cutoff,
+            index_path=index_path,
+            output_path=rps_path,
+            manifest_path=data_dir / "manifest.json",
+            update_manifest=True,
+            min_coverage=min_coverage,
+        )
+    except RpsCoverageError as exc:
+        if slot == "1630":
+            return {
+                "changed": False,
+                "date": cutoff,
+                "message": f"{exc}；等待 18:30 补跑",
+            }
+        raise
+    return {
+        "changed": True,
+        "date": cutoff,
+        "message": _snapshot_message(snapshot, cutoff),
+    }
+
+
+def _run_cloud(
+    cache: Path,
+    *,
+    store: MarketStore,
+    engine: ParquetEngine,
+    data_dir: Path,
+    cutoff: str,
+    index_path: Path,
+    rps_path: Path,
+    workers: int,
+    limit: Optional[int],
+    slot: str,
+    min_coverage: float,
+    window_days: int,
+    qfq_refresh_days: int,
+) -> Dict[str, Any]:
+    meta = load_meta(store)
+    calendar = _calendar_from_index(index_path)
+    year = int(str(cutoff)[:4])
+    hydrate_cache_from_store(cache, store, year=year, meta=meta, engine=engine)
+    rc = run_fetch(
+        cache,
+        workers=workers,
+        limit=limit,
+        start=None,
+        reuse_universe=False,
+        qfq_only=False,
+        incremental=True,
+        qfq_refresh_days=qfq_refresh_days,
+    )
+    if rc != 0:
+        raise RuntimeError(
+            f"全市场日 K 抓取未全部成功，保留旧 RPS 快照与 R2 数据（{cache / 'fetch-status.json'}）"
+        )
+    try:
+        snapshot = build_snapshot(
+            cache_dir=cache,
+            cutoff=cutoff,
+            index_path=index_path,
+            output_path=rps_path,
+            manifest_path=data_dir / "manifest.json",
+            update_manifest=True,
+            min_coverage=min_coverage,
+            write_output=False,
+        )
+    except RpsCoverageError as exc:
+        if slot == "1630":
+            return {
+                "changed": False,
+                "date": cutoff,
+                "message": f"{exc}；等待 18:30 补跑",
+            }
+        raise
+
+    # 校验通过后才生成并上传 R2 对象，最后才把 RPS 快照写到仓库工作区。
+    built = build_market_artifacts_from_cache(
+        cache,
+        calendar=calendar,
+        cutoff=cutoff,
+        existing_meta=meta,
+        engine=engine,
+        window_days=window_days,
+    )
+    upload_artifacts(store, built["artifacts"])
+    write_snapshot(
+        snapshot,
+        output_path=rps_path,
+        manifest_path=data_dir / "manifest.json",
+        update_manifest=True,
+    )
+    return {
+        "changed": True,
+        "date": cutoff,
+        "message": _snapshot_message(snapshot, cutoff),
+        "market": built["meta"],
+    }
+
+
 def run_daily_update(
     data_dir: Path,
     *,
@@ -56,6 +234,11 @@ def run_daily_update(
     limit: Optional[int] = None,
     slot: str = "1830",
     min_coverage: float = 0.9,
+    store: Optional[MarketStore] = None,
+    engine: Optional[ParquetEngine] = None,
+    cloud_mode: str = "auto",
+    window_days: int = WINDOW_TRADING_DAYS,
+    qfq_refresh_days: int = 14,
 ) -> Dict[str, Any]:
     index_path = data_dir / "screener" / "sh000001.json"
     cutoff = _cutoff_from_index(index_path)
@@ -63,50 +246,51 @@ def run_daily_update(
     if _existing_is_current(rps_path, cutoff):
         return {"changed": False, "date": cutoff, "message": f"已有 {cutoff} 数据"}
     start = _add_days(cutoff, -start_days)
+    resolved_store = _resolve_store(store, cloud_mode)
 
-    def _run(cache: Path) -> Dict[str, Any]:
-        rc = run_fetch(
-            cache,
-            workers=workers,
-            limit=limit,
-            start=start,
-            reuse_universe=False,
-            qfq_only=True,
-            incremental=True,
-        )
-        if rc != 0:
-            raise RuntimeError(f"全市场日 K 抓取未全部成功，保留旧 RPS 快照（{cache / 'fetch-status.json'}）")
-        try:
-            snapshot = build_snapshot(
-                cache_dir=cache,
+    if resolved_store is None:
+        def _run_local_dir(cache: Path) -> Dict[str, Any]:
+            return _run_local(
+                cache,
+                data_dir=data_dir,
                 cutoff=cutoff,
                 index_path=index_path,
-                output_path=rps_path,
-                manifest_path=data_dir / "manifest.json",
-                update_manifest=True,
+                rps_path=rps_path,
+                start=start,
+                workers=workers,
+                limit=limit,
+                slot=slot,
                 min_coverage=min_coverage,
             )
-        except RpsCoverageError as exc:
-            if slot == "1630":
-                return {
-                    "changed": False,
-                    "date": cutoff,
-                    "message": f"{exc}；等待 18:30 补跑",
-                }
-            raise
-        return {
-            "changed": True,
-            "date": cutoff,
-            "message": (
-                f"更新至 {cutoff}：参与排名 {snapshot['rankedCount']} / 全市场 "
-                f"{snapshot['universeCount']} 只，RPS250≥90 {snapshot['strongCounts']['250']} 只"
-            ),
-        }
+
+        if cache_dir is not None:
+            return _run_local_dir(cache_dir.expanduser().resolve())
+        with tempfile.TemporaryDirectory(prefix="rps-daily-") as tmp:
+            return _run_local_dir(Path(tmp))
+
+    resolved_engine = engine or default_engine()
+
+    def _run_cloud_dir(cache: Path) -> Dict[str, Any]:
+        return _run_cloud(
+            cache,
+            store=resolved_store,
+            engine=resolved_engine,
+            data_dir=data_dir,
+            cutoff=cutoff,
+            index_path=index_path,
+            rps_path=rps_path,
+            workers=workers,
+            limit=limit,
+            slot=slot,
+            min_coverage=min_coverage,
+            window_days=window_days,
+            qfq_refresh_days=qfq_refresh_days,
+        )
 
     if cache_dir is not None:
-        return _run(cache_dir.expanduser().resolve())
-    with tempfile.TemporaryDirectory(prefix="rps-daily-") as tmp:
-        return _run(Path(tmp))
+        return _run_cloud_dir(cache_dir.expanduser().resolve())
+    with tempfile.TemporaryDirectory(prefix="rps-cloud-") as tmp:
+        return _run_cloud_dir(Path(tmp))
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -117,6 +301,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--start-days", type=int, default=700)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--slot", choices=("1630", "1830"), default="1830")
+    parser.add_argument(
+        "--store",
+        choices=("auto", "local", "r2"),
+        default="auto",
+        help="行情历史存储：auto=有 MARKET_R2_* 时用 R2，否则临时缓存；local=只用临时缓存；r2=强制 R2",
+    )
+    parser.add_argument("--window-days", type=int, default=WINDOW_TRADING_DAYS)
+    parser.add_argument("--qfq-refresh-days", type=int, default=14)
     args = parser.parse_args(argv)
     try:
         result = run_daily_update(
@@ -126,8 +318,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             start_days=args.start_days,
             limit=args.limit,
             slot=args.slot,
+            cloud_mode=args.store,
+            window_days=args.window_days,
+            qfq_refresh_days=args.qfq_refresh_days,
         )
-    except (RpsValidationError, RuntimeError, ValueError) as exc:
+    except (RpsValidationError, RuntimeError, ValueError, OSError) as exc:
         print(f"[failed] rps: {exc}", file=sys.stderr)
         return 1
     status = "updated" if result["changed"] else "unchanged"

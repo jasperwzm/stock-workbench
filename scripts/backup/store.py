@@ -42,19 +42,29 @@ class R2Store:
         self.bucket_name = bucket_name
 
     @classmethod
-    def from_env(cls, env: Optional[Dict[str, str]] = None) -> "R2Store":
+    def from_env(
+        cls,
+        env: Optional[Dict[str, str]] = None,
+        *,
+        env_prefix: str = "R2_",
+    ) -> "R2Store":
         values = env if env is not None else os.environ
-        account = values.get("R2_ACCOUNT_ID", "").strip()
-        access_key = values.get("R2_ACCESS_KEY_ID", "").strip()
-        secret_key = values.get("R2_SECRET_ACCESS_KEY", "").strip()
-        bucket_name = values.get("R2_BUCKET_NAME", "").strip()
+        account_name = f"{env_prefix}ACCOUNT_ID"
+        access_name = f"{env_prefix}ACCESS_KEY_ID"
+        secret_name = f"{env_prefix}SECRET_ACCESS_KEY"
+        bucket_key = f"{env_prefix}BUCKET_NAME"
+        endpoint_name = f"{env_prefix}ENDPOINT_URL"
+        account = values.get(account_name, "").strip()
+        access_key = values.get(access_name, "").strip()
+        secret_key = values.get(secret_name, "").strip()
+        bucket_name = values.get(bucket_key, "").strip()
         missing = [
             name
             for name, value in (
-                ("R2_ACCOUNT_ID", account),
-                ("R2_ACCESS_KEY_ID", access_key),
-                ("R2_SECRET_ACCESS_KEY", secret_key),
-                ("R2_BUCKET_NAME", bucket_name),
+                (account_name, account),
+                (access_name, access_key),
+                (secret_name, secret_key),
+                (bucket_key, bucket_name),
             )
             if not value
         ]
@@ -64,7 +74,7 @@ class R2Store:
             import boto3  # type: ignore
         except ImportError as exc:  # pragma: no cover - 仅在未安装 requirements 时出现
             raise RuntimeError("缺少 boto3，请先安装 scripts/requirements.txt") from exc
-        endpoint = values.get("R2_ENDPOINT_URL", "").strip() or (
+        endpoint = values.get(endpoint_name, "").strip() or (
             f"https://{account}.r2.cloudflarestorage.com"
         )
         client = boto3.client(

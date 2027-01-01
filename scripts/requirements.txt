@@ -1,2 +1,4 @@
-# 备份脚本仅在 GitHub Actions 里安装；本地离线测试不依赖 boto3（由 fake store 覆盖）。
+# 备份与行情云端脚本仅在 GitHub Actions / 一次性导入时安装；
+# 本地离线测试用 fake store / fake parquet codec，不依赖 boto3 或 duckdb。
 boto3>=1.34,<2
+duckdb>=1.1,<2

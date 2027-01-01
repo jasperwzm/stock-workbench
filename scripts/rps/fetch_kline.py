@@ -18,7 +18,7 @@ import json
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from scripts.rps.cache import (
     DEFAULT_CACHE_DIR,
@@ -43,6 +43,9 @@ from scripts.rps.ths import (
 SOURCE_NAME = "同花顺日K（single_kline）"
 TENCENT_SOURCE_NAME = "腾讯日K（newfqkline，ST 兜底）"
 RECENT_QFQ_DAYS = 420
+# 云端滚动窗口保留约 320 个交易日（约 450～470 个自然日）；检测到除权除息重算时
+# 回补 520 个自然日，确保窗口内每一行前复权价都来自同一复权基准。
+CLOUD_QFQ_REFILL_DAYS = 520
 
 
 def _load_universe(cache_dir: Path) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
@@ -75,6 +78,35 @@ def _add_days(date: str, days: int) -> str:
     return (base + _dt.timedelta(days=days)).isoformat()
 
 
+def _qfq_has_adjustment(
+    existing: Sequence[Sequence[Any]],
+    incoming: Sequence[Sequence[Any]],
+) -> bool:
+    """检测重叠日期上前复权价是否变化（除权除息会导致历史前复权整体重算）。"""
+    existing_by_date: Dict[str, Any] = {}
+    for row in existing:
+        if isinstance(row, (list, tuple)) and len(row) >= 2:
+            existing_by_date[str(row[0])] = row[1]
+    for row in incoming:
+        if not isinstance(row, (list, tuple)) or len(row) < 2:
+            continue
+        day = str(row[0])
+        if day not in existing_by_date:
+            continue
+        old, new = existing_by_date[day], row[1]
+        if old is None or new is None:
+            if old is not new:
+                return True
+            continue
+        try:
+            oldf, newf = float(old), float(new)
+        except (TypeError, ValueError):
+            continue
+        if abs(oldf - newf) > max(1e-9, 1e-6 * max(abs(oldf), abs(newf))):
+            return True
+    return False
+
+
 def _fetch_one(
     cache_dir: Path,
     stock: Dict[str, Any],
@@ -83,6 +115,7 @@ def _fetch_one(
     incremental: bool,
     start: Optional[str],
     qfq_only: bool = False,
+    qfq_refresh_days: Optional[int] = None,
 ) -> Tuple[str, Optional[str]]:
     code = str(stock["code"])
     name = str(stock.get("name", ""))
@@ -108,6 +141,22 @@ def _fetch_one(
                     # 腾讯兜底只保留最近 640 根；每次刷新最近段，前复权变化也能同步。
                     incoming = fetch_tencent_kline(code, adjust=adjust, count=640)
                     return merge_bars(existing_bars, incoming), TENCENT_SOURCE_NAME
+                if adjust == "qfq" and qfq_refresh_days is not None and qfq_refresh_days < RECENT_QFQ_DAYS:
+                    # 云端日常同步：先只取短窗口；若重叠日前复权价被重算，再回补最近 420 天窗口。
+                    incoming = fetch_ths_kline(
+                        code,
+                        adjust=adjust,
+                        start=_add_days(last_date, -max(0, qfq_refresh_days)),
+                    )
+                    if _qfq_has_adjustment(existing_bars, incoming):
+                        today = _dt.datetime.now(BEIJING).date().isoformat()
+                        refill = fetch_ths_kline(
+                            code,
+                            adjust=adjust,
+                            start=_add_days(today, -CLOUD_QFQ_REFILL_DAYS),
+                        )
+                        incoming = merge_bars(incoming, refill)
+                    return merge_bars(existing_bars, incoming), SOURCE_NAME
                 raw_start = _add_days(last_date, -14)
                 if adjust == "qfq":
                     today = _dt.datetime.now(BEIJING).date().isoformat()
@@ -173,6 +222,7 @@ def run_fetch(
     start: Optional[str] = None,
     reuse_universe: bool = False,
     qfq_only: bool = False,
+    qfq_refresh_days: Optional[int] = None,
 ) -> int:
     started = time.time()
     paths = cache_paths(cache_dir)
@@ -207,6 +257,7 @@ def run_fetch(
                 incremental=incremental,
                 start=start,
                 qfq_only=qfq_only,
+                qfq_refresh_days=qfq_refresh_days,
             ): stock
             for stock in stocks
         }
@@ -265,6 +316,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--incremental", action="store_true", help="只补新日期并刷新近 420 天前复权")
     parser.add_argument("--reuse-universe", action="store_true", help="复用已有 universe.json")
     parser.add_argument("--qfq-only", action="store_true", help="只抓前复权收盘价（RPS 计算用，不抓全历史 OHLCV）")
+    parser.add_argument(
+        "--qfq-refresh-days",
+        type=int,
+        default=None,
+        help="增量抓取前复权时先刷新的天数；发现前复权价重算会自动回补 420 天（默认 420 天全刷）",
+    )
     args = parser.parse_args(argv)
     cache_dir = args.cache_dir.expanduser().resolve()
     return run_fetch(
@@ -276,6 +333,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         start=args.start,
         reuse_universe=args.reuse_universe,
         qfq_only=args.qfq_only,
+        qfq_refresh_days=args.qfq_refresh_days,
     )
 
 
