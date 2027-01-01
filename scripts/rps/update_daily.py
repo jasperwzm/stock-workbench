@@ -20,6 +20,13 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from scripts.market.panorama import (
+    PANORAMA_PATH,
+    PanoramaValidationError,
+    append_panorama_snapshot,
+    validate_panorama_snapshot,
+    write_panorama_snapshot,
+)
 from scripts.market.parquet import ParquetEngine, default_engine
 from scripts.market.store import (
     MarketStore,
@@ -73,6 +80,17 @@ def _existing_is_current(path: Path, cutoff: str) -> bool:
         payload = json.loads(path.read_text(encoding="utf-8"))
         validate_rps_snapshot(payload)
     except (ValueError, RpsValidationError):
+        return False
+    return str(payload.get("date")) == cutoff
+
+
+def _panorama_is_current(path: Path, cutoff: str) -> bool:
+    if not path.exists():
+        return False
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        validate_panorama_snapshot(payload, max_date=cutoff)
+    except (ValueError, OSError):
         return False
     return str(payload.get("date")) == cutoff
 
@@ -201,7 +219,22 @@ def _run_cloud(
             }
         raise
 
-    # 校验通过后才生成并上传 R2 对象，最后才把 RPS 快照写到仓库工作区。
+    # 市场全景图依赖同一份日更缓存（前复权窗口 + 当年 raw），在写盘前先校验候选追加行。
+    panorama_path = data_dir / PANORAMA_PATH
+    if not panorama_path.exists():
+        raise PanoramaValidationError(
+            f"缺少市场全景快照 {panorama_path}，请先运行 python3 -m scripts.market.panorama backfill"
+        )
+    existing_panorama = json.loads(panorama_path.read_text(encoding="utf-8"))
+    validate_panorama_snapshot(existing_panorama, max_date=cutoff)
+    panorama_snapshot, panorama_changed = append_panorama_snapshot(
+        existing_panorama,
+        cache_dir=cache,
+        cutoff=cutoff,
+        fetched_at=snapshot["fetchedAt"],
+    )
+
+    # 校验通过后才生成并上传 R2 对象，最后才把 RPS / 市场全景快照写到仓库工作区。
     built = build_market_artifacts_from_cache(
         cache,
         calendar=calendar,
@@ -217,11 +250,19 @@ def _run_cloud(
         manifest_path=data_dir / "manifest.json",
         update_manifest=True,
     )
+    if panorama_changed:
+        write_panorama_snapshot(
+            panorama_snapshot,
+            output_path=panorama_path,
+            manifest_path=data_dir / "manifest.json",
+            update_manifest=True,
+        )
     return {
         "changed": True,
         "date": cutoff,
         "message": _snapshot_message(snapshot, cutoff),
         "market": built["meta"],
+        "panoramaChanged": panorama_changed,
     }
 
 
@@ -243,10 +284,15 @@ def run_daily_update(
     index_path = data_dir / "screener" / "sh000001.json"
     cutoff = _cutoff_from_index(index_path)
     rps_path = data_dir / "rps.json"
-    if _existing_is_current(rps_path, cutoff):
+    resolved_store = _resolve_store(store, cloud_mode)
+    # 云端日更同时维护 RPS 与市场全景；只有两者都已到截止日才整批跳过，
+    # 避免某次写入中断后旧 RPS 导致市场全景永远不再追加。
+    panorama_current = resolved_store is None or _panorama_is_current(
+        data_dir / PANORAMA_PATH, cutoff
+    )
+    if _existing_is_current(rps_path, cutoff) and panorama_current:
         return {"changed": False, "date": cutoff, "message": f"已有 {cutoff} 数据"}
     start = _add_days(cutoff, -start_days)
-    resolved_store = _resolve_store(store, cloud_mode)
 
     if resolved_store is None:
         def _run_local_dir(cache: Path) -> Dict[str, Any]:

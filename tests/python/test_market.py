@@ -10,6 +10,12 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 from unittest import mock
 
+from scripts.market.panorama import (
+    PANORAMA_PATH,
+    PanoramaValidationError,
+    build_panorama_history,
+    write_panorama_snapshot,
+)
 from scripts.market.parquet import QFQ_COLUMNS, RAW_COLUMNS
 from scripts.market.store import MARKET_ENV_PREFIX, market_env_configured
 from scripts.market.sync import (
@@ -459,6 +465,21 @@ class WindowAndBootstrapTests(unittest.TestCase):
 
 
 class DailyCloudFlowTests(unittest.TestCase):
+    def _write_panorama_baseline(self, data_dir: Path, cache: Path) -> None:
+        snapshot = build_panorama_history(
+            cache,
+            calendar=CALENDAR[:-1],
+            cutoff=CALENDAR[-2],
+            start=CALENDAR[0],
+            fetched_at="2026-01-09T08:05:00Z",
+        )
+        write_panorama_snapshot(
+            snapshot,
+            output_path=data_dir / PANORAMA_PATH,
+            manifest_path=data_dir / "manifest.json",
+            update_manifest=True,
+        )
+
     def _append_cutoff_day(self, cache_dir: Path, cutoff: str) -> None:
         universe = json.loads((cache_dir / "universe.json").read_text(encoding="utf-8"))
         for stock in universe["stocks"]:
@@ -507,6 +528,7 @@ class DailyCloudFlowTests(unittest.TestCase):
             engine = FakeParquetEngine()
             bootstrap_upload(cache, store, calendar=CALENDAR[:-1], window_days=3, engine=engine)
             data_dir = make_data_dir(tmp, CALENDAR)
+            self._write_panorama_baseline(data_dir, cache)
             seen: Dict[str, Any] = {}
 
             def fake_fetch(cache_dir: Path, **kwargs: Any) -> int:
@@ -524,6 +546,7 @@ class DailyCloudFlowTests(unittest.TestCase):
                     window_days=3,
                 )
             self.assertTrue(result["changed"])
+            self.assertTrue(result["panoramaChanged"])
             self.assertEqual(result["date"], "2026-01-12")
             self.assertIn("参与排名 2 / 全市场 2", result["message"])
             self.assertFalse(seen["qfq_only"])
@@ -532,9 +555,19 @@ class DailyCloudFlowTests(unittest.TestCase):
             self.assertIsNone(seen["start"])
             snapshot = json.loads((data_dir / "rps.json").read_text(encoding="utf-8"))
             self.assertEqual(snapshot["date"], "2026-01-12")
+            panorama = json.loads((data_dir / PANORAMA_PATH).read_text(encoding="utf-8"))
+            self.assertEqual(panorama["date"], "2026-01-12")
+            self.assertEqual(panorama["activeCount"], 2)
+            self.assertEqual(len(panorama["history"]["rows"]), 6)
+            self.assertEqual(panorama["history"]["rows"][-1][0], "2026-01-12")
+            self.assertEqual(panorama["latest"]["date"], "2026-01-12")
+            self.assertEqual(panorama["latest"]["totalAmount"], 30000)
+            self.assertEqual(panorama["latest"]["samples"]["active"], 2)
             manifest = json.loads((data_dir / "manifest.json").read_text(encoding="utf-8"))
             by_path = {item["path"]: item for item in manifest["files"]}
             self.assertEqual(by_path["rps.json"]["date"], "2026-01-12")
+            self.assertEqual(by_path[PANORAMA_PATH]["date"], "2026-01-12")
+            self.assertEqual(by_path[PANORAMA_PATH]["rowCount"], 6)
             self.assertEqual(manifest["dataCutoff"], "2026-01-12")
             meta = json.loads(store.objects[META_KEY].decode("utf-8"))
             self.assertEqual(meta["asOf"], "2026-01-12")
@@ -554,6 +587,8 @@ class DailyCloudFlowTests(unittest.TestCase):
             before = dict(store.objects)
             before_order = list(store.put_order)
             data_dir = make_data_dir(tmp, CALENDAR)
+            self._write_panorama_baseline(data_dir, cache)
+            before_panorama = (data_dir / PANORAMA_PATH).read_bytes()
             with mock.patch("scripts.rps.update_daily.run_fetch", return_value=0):
                 pending = run_daily_update(
                     data_dir,
@@ -578,16 +613,18 @@ class DailyCloudFlowTests(unittest.TestCase):
             self.assertEqual(store.objects, before)
             self.assertEqual(store.put_order, before_order)
             self.assertFalse((data_dir / "rps.json").exists())
+            self.assertEqual((data_dir / PANORAMA_PATH).read_bytes(), before_panorama)
 
     def test_cloud_skips_when_snapshot_already_current(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_name:
             tmp = Path(tmp_name)
             data_dir = make_data_dir(tmp, CALENDAR)
-            # 先跑一次成功生成 rps.json，再跑应直接跳过（不触碰 store）。
+            # 先跑一次成功生成 rps.json 与市场全景追加行，再跑应直接跳过（不触碰 store）。
             cache = make_cache(tmp, CALENDAR[:-1])
             store = FakeStore()
             engine = FakeParquetEngine()
             bootstrap_upload(cache, store, calendar=CALENDAR[:-1], window_days=3, engine=engine)
+            self._write_panorama_baseline(data_dir, cache)
 
             def fake_fetch(cache_dir: Path, **kwargs: Any) -> int:
                 self._append_cutoff_day(cache_dir, "2026-01-12")
@@ -596,12 +633,84 @@ class DailyCloudFlowTests(unittest.TestCase):
             with mock.patch("scripts.rps.update_daily.run_fetch", side_effect=fake_fetch):
                 first = run_daily_update(data_dir, store=store, engine=engine)
             self.assertTrue(first["changed"])
+            self.assertTrue(first["panoramaChanged"])
+            panorama = json.loads((data_dir / PANORAMA_PATH).read_text(encoding="utf-8"))
+            self.assertEqual(panorama["date"], "2026-01-12")
             puts = len(store.put_order)
             with mock.patch("scripts.rps.update_daily.run_fetch") as fetch_mock:
                 second = run_daily_update(data_dir, store=store, engine=engine)
             self.assertFalse(second["changed"])
             fetch_mock.assert_not_called()
             self.assertEqual(len(store.put_order), puts)
+
+    def test_cloud_missing_panorama_fails_without_writing_r2_or_rps(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_name:
+            tmp = Path(tmp_name)
+            cache = make_cache(tmp, CALENDAR[:-1])
+            store = FakeStore()
+            engine = FakeParquetEngine()
+            bootstrap_upload(cache, store, calendar=CALENDAR[:-1], window_days=3, engine=engine)
+            before = dict(store.objects)
+            before_order = list(store.put_order)
+            data_dir = make_data_dir(tmp, CALENDAR)
+
+            def fake_fetch(cache_dir: Path, **kwargs: Any) -> int:
+                self._append_cutoff_day(cache_dir, "2026-01-12")
+                return 0
+
+            with mock.patch("scripts.rps.update_daily.run_fetch", side_effect=fake_fetch):
+                with self.assertRaises(PanoramaValidationError):
+                    run_daily_update(
+                        data_dir,
+                        store=store,
+                        engine=engine,
+                        slot="1830",
+                        min_coverage=0.9,
+                        window_days=3,
+                    )
+            self.assertEqual(store.objects, before)
+            self.assertEqual(store.put_order, before_order)
+            self.assertFalse((data_dir / "rps.json").exists())
+            self.assertFalse((data_dir / PANORAMA_PATH).exists())
+
+    def test_cloud_does_not_skip_when_panorama_is_stale(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_name:
+            tmp = Path(tmp_name)
+            cache = make_cache(tmp, CALENDAR[:-1])
+            store = FakeStore()
+            engine = FakeParquetEngine()
+            bootstrap_upload(cache, store, calendar=CALENDAR[:-1], window_days=3, engine=engine)
+            data_dir = make_data_dir(tmp, CALENDAR)
+            baseline = build_panorama_history(
+                cache,
+                calendar=CALENDAR[:-1],
+                cutoff=CALENDAR[-2],
+                start=CALENDAR[0],
+                fetched_at="2026-01-09T08:05:00Z",
+            )
+            write_panorama_snapshot(
+                baseline,
+                output_path=data_dir / PANORAMA_PATH,
+                manifest_path=data_dir / "manifest.json",
+                update_manifest=True,
+            )
+
+            def fake_fetch(cache_dir: Path, **kwargs: Any) -> int:
+                self._append_cutoff_day(cache_dir, "2026-01-12")
+                return 0
+
+            with mock.patch("scripts.rps.update_daily.run_fetch", side_effect=fake_fetch):
+                first = run_daily_update(data_dir, store=store, engine=engine)
+            self.assertTrue(first["changed"])
+            # 人为把市场全景回退到上一日，而 RPS 已是截止日：下一次必须重跑并补齐全景，不能直接跳过。
+            write_json(data_dir / PANORAMA_PATH, baseline)
+            with mock.patch("scripts.rps.update_daily.run_fetch", side_effect=fake_fetch) as fetch_mock:
+                second = run_daily_update(data_dir, store=store, engine=engine)
+            fetch_mock.assert_called_once()
+            self.assertTrue(second["changed"])
+            self.assertTrue(second["panoramaChanged"])
+            panorama = json.loads((data_dir / PANORAMA_PATH).read_text(encoding="utf-8"))
+            self.assertEqual(panorama["date"], "2026-01-12")
 
 
 class QfqAdjustmentAndStoreEnvTests(unittest.TestCase):
