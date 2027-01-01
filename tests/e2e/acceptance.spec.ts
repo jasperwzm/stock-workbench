@@ -265,6 +265,51 @@ test('筛选台：一键多头排列与 CSV / PNG / JSON 导入导出（验收 3
   void context;
 });
 
+test('筛选台：年度满足天数图支持缩放、拖动与回到最新', async ({ page }) => {
+  await page.goto(`${BASE}/tools/screener/`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.screener');
+  const chart = page.locator('.echart').first();
+  await expect(chart).toHaveCount(1);
+  const hint = page.locator('.screener-chart-hint');
+  const yearsFromHint = async () => {
+    const text = await hint.innerText();
+    return Number(text.match(/共\s*(\d+)\s*年/)?.[1] ?? 0);
+  };
+  const initialYears = await yearsFromHint();
+  expect(initialYears).toBeGreaterThan(3);
+  await expect(page.getByRole('button', { name: '缩小', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '回到最新', exact: true })).toBeDisabled();
+
+  await chart.scrollIntoViewIfNeeded();
+  await expect(page.locator('.echart canvas').first()).toBeVisible();
+
+  const box = await chart.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(box!.x + box!.width * 0.5, box!.y + 140);
+  await page.mouse.wheel(0, -600);
+  await expect.poll(yearsFromHint).toBeLessThan(initialYears);
+  await expect(page.getByRole('button', { name: '放大', exact: true })).toBeEnabled();
+  const zoomedYears = await yearsFromHint();
+
+  const beforeDrag = await chart.getAttribute('aria-label');
+  const canvasBox = await page.locator('.echart canvas').first().boundingBox();
+  expect(canvasBox).not.toBeNull();
+  const dragY = canvasBox!.y + Math.min(140, canvasBox!.height * 0.4);
+  await page.mouse.move(canvasBox!.x + canvasBox!.width * 0.5, dragY);
+  await page.mouse.down();
+  await page.mouse.move(canvasBox!.x + canvasBox!.width * 0.5 + 120, dragY, { steps: 6 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => chart.getAttribute('aria-label'))
+    .not.toBe(beforeDrag);
+
+  await page.getByRole('button', { name: '回到最新', exact: true }).click();
+  await expect(chart).toHaveAttribute('aria-label', new RegExp(CUTOFF.slice(0, 4)));
+  await expect(page.getByRole('button', { name: '回到最新', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: '缩小', exact: true }).click();
+  await expect.poll(yearsFromHint).toBeGreaterThan(zoomedYears);
+});
+
 test('九个面板可打开 · 情绪面板有数据与范围切换（验收 4）', async ({ page }) => {
   await page.goto(`${BASE}/market/`, { waitUntil: 'networkidle' });
   await expect(page.locator('.panel-card')).toHaveCount(9);
@@ -307,6 +352,64 @@ test('九个面板可打开 · 情绪面板有数据与范围切换（验收 4�
   }
 });
 
+test('情绪面板：两张历史图共用时间范围并支持缩放、拖动', async ({ page }) => {
+  await page.goto(`${BASE}/market/sentiment/`, { waitUntil: 'networkidle' });
+  const charts = page.locator('.echart');
+  await expect(charts).toHaveCount(2);
+  const hint = page.locator('.sentiment-range__hint');
+  await expect(hint).toContainText(`截至 ${CUTOFF}`);
+  await expect(charts.first()).toHaveAttribute('aria-label', /近 1 年/);
+
+  const countFromHint = async () => {
+    const text = await hint.innerText();
+    return Number(text.match(/(\d+)\s*个交易日/)?.[1] ?? 0);
+  };
+  const initialCount = await countFromHint();
+  expect(initialCount).toBeGreaterThan(0);
+
+  await charts.nth(0).scrollIntoViewIfNeeded();
+  await expect(page.locator('.echart canvas').nth(0)).toBeVisible();
+  await charts.nth(1).scrollIntoViewIfNeeded();
+  await expect(page.locator('.echart canvas').nth(1)).toBeVisible();
+
+  await page.getByRole('button', { name: '放大', exact: true }).click();
+  await expect.poll(countFromHint).toBeLessThan(initialCount);
+  await expect(charts.nth(0)).toHaveAttribute('aria-label', /自定义区间/);
+  await expect(charts.nth(1)).toHaveAttribute('aria-label', /自定义区间/);
+
+  await page.getByRole('button', { name: '近 3 年' }).click();
+  await expect(charts.nth(0)).toHaveAttribute('aria-label', /近 3 年/);
+  await expect(charts.nth(1)).toHaveAttribute('aria-label', /近 3 年/);
+  await page.getByRole('button', { name: '全部' }).click();
+  await expect(hint).toContainText('全部数据');
+  const allCount = await countFromHint();
+
+  await charts.nth(0).scrollIntoViewIfNeeded();
+  const box = await charts.nth(0).boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(box!.x + box!.width * 0.5, box!.y + 140);
+  await page.mouse.wheel(0, -600);
+  await expect.poll(countFromHint).toBeLessThan(allCount);
+  await expect(charts.nth(0)).toHaveAttribute('aria-label', /自定义区间/);
+  await expect(charts.nth(1)).toHaveAttribute('aria-label', /自定义区间/);
+
+  const beforeDrag = await charts.nth(0).getAttribute('aria-label');
+  const canvasBox = await page.locator('.echart canvas').nth(0).boundingBox();
+  expect(canvasBox).not.toBeNull();
+  const dragY = canvasBox!.y + Math.min(140, canvasBox!.height * 0.4);
+  await page.mouse.move(canvasBox!.x + canvasBox!.width * 0.5, dragY);
+  await page.mouse.down();
+  await page.mouse.move(canvasBox!.x + canvasBox!.width * 0.5 + 120, dragY, { steps: 6 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => charts.nth(0).getAttribute('aria-label'))
+    .not.toBe(beforeDrag);
+
+  await expect(
+    page.getByText('两张图共用同一可见区间', { exact: false }),
+  ).toBeVisible();
+});
+
 test('市场全景图：最新读数、五张历史图与范围切换', async ({ page }) => {
   await page.goto(`${BASE}/market/panorama/`, { waitUntil: 'networkidle' });
   await expect(page.getByRole('heading', { level: 1, name: '市场全景图' })).toBeVisible();
@@ -338,6 +441,37 @@ test('市场全景图：最新读数、五张历史图与范围切换', async ({
   await page.getByRole('button', { name: '全部' }).click();
   await expect(page.locator('.echart').first()).toHaveAttribute('aria-label', /全部/);
   await expect(hint).toContainText('全部数据');
+
+  const countFromHint = async () => {
+    const text = await hint.innerText();
+    return Number(text.match(/(\d+)\s*个交易日/)?.[1] ?? 0);
+  };
+  const allCount = await countFromHint();
+  await page.getByRole('button', { name: '放大', exact: true }).click();
+  await expect.poll(countFromHint).toBeLessThan(allCount);
+  await expect(page.locator('.echart').first()).toHaveAttribute('aria-label', /自定义区间/);
+  await page.getByRole('button', { name: '全部' }).click();
+  await expect.poll(countFromHint).toBe(allCount);
+
+  await page.locator('.echart').first().scrollIntoViewIfNeeded();
+  const box = await page.locator('.echart').first().boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(box!.x + box!.width * 0.5, box!.y + 140);
+  await page.mouse.wheel(0, -600);
+  await expect.poll(countFromHint).toBeLessThan(allCount);
+  await expect(page.locator('.echart').first()).toHaveAttribute('aria-label', /自定义区间/);
+
+  const beforeDrag = await page.locator('.echart').first().getAttribute('aria-label');
+  const canvasBox = await page.locator('.echart canvas').first().boundingBox();
+  expect(canvasBox).not.toBeNull();
+  const dragY = canvasBox!.y + Math.min(140, canvasBox!.height * 0.4);
+  await page.mouse.move(canvasBox!.x + canvasBox!.width * 0.5, dragY);
+  await page.mouse.down();
+  await page.mouse.move(canvasBox!.x + canvasBox!.width * 0.5 + 120, dragY, { steps: 6 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => page.locator('.echart').first().getAttribute('aria-label'))
+    .not.toBe(beforeDrag);
 
   await page.setViewportSize({ width: 375, height: 812 });
   // ECharts 在 ResizeObserver 回调里随容器缩放 canvas，等布局稳定后再断言无横向溢出。

@@ -1,19 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import EChart from './EChart';
 import { useTheme } from './useTheme';
+import { useChartWindow } from './useChartWindow';
 import panoramaUrl from '../../data/snapshots/panorama.json?url';
 import { chartPalette, type ChartPalette } from '../lib/theme';
-import {
-  RANGE_OPTIONS,
-  rangeStartDate,
-  type RangeKey,
-} from '../lib/sentiment';
+import { buildDataZoom, type ChartWindow } from '../lib/chart-zoom';
+import { RANGE_OPTIONS } from '../lib/sentiment';
 import {
   MA_SERIES,
   amountInYi,
   amountVsAverage,
-  filterPanoramaRows,
   fmtAmountAuto,
   fmtPct,
   fmtSignedPct,
@@ -66,6 +63,7 @@ function baseOption(
   dates: string[],
   label: string,
   palette: ChartPalette,
+  window: ChartWindow,
   options: { boundaryGap?: boolean; right?: number; legend?: boolean } = {},
 ): EChartsCoreOption {
   return {
@@ -76,7 +74,7 @@ function baseOption(
       left: 56,
       right: options.right ?? 16,
       top: options.legend === false ? 38 : 46,
-      bottom: 32,
+      bottom: 74,
     },
     tooltip: tooltipBase(palette),
     legend:
@@ -100,6 +98,7 @@ function baseOption(
       axisLabel: { color: palette.text, fontSize: 11, hideOverlap: true, margin: 12 },
       splitLine: { show: false },
     },
+    dataZoom: buildDataZoom(palette, window, dates.length),
     aria: { enabled: true, description: label },
   };
 }
@@ -117,6 +116,7 @@ function lineSeries(
     showSymbol: false,
     connectNulls: false,
     smooth: false,
+    sampling: 'lttb',
     lineStyle: { color, width: 1.7, type: dash ?? 'solid' },
     itemStyle: { color },
     emphasis: { focus: 'series' },
@@ -134,7 +134,6 @@ function yAxisBase(palette: ChartPalette) {
 }
 
 export default function PanoramaCharts({ cutoff }: Props) {
-  const [range, setRange] = useState<RangeKey>('1y');
   const [rows, setRows] = useState<PanoramaRow[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const theme = useTheme();
@@ -161,22 +160,25 @@ export default function PanoramaCharts({ cutoff }: Props) {
     };
   }, []);
 
-  const filtered = useMemo(
-    () => (rows ? filterPanoramaRows(rows, range, cutoff) : []),
-    [rows, range, cutoff],
+  const chartRows = useMemo(
+    () => (rows ? rows.filter((row) => row.date <= cutoff) : []),
+    [rows, cutoff],
   );
+  const zoom = useChartWindow({ rows: chartRows, cutoff });
+  const dates = useMemo(() => chartRows.map((row) => row.date), [chartRows]);
+  const rowByDate = useMemo(
+    () => new Map(chartRows.map((row) => [row.date, row])),
+    [chartRows],
+  );
+  const windowRef = useRef<ChartWindow | null>(zoom.window);
+  windowRef.current = zoom.window;
 
-  const dates = filtered.map((r) => r.date);
-  const rowByDate = useMemo(() => new Map(filtered.map((r) => [r.date, r])), [filtered]);
-  const rangeLabel = RANGE_OPTIONS.find((o) => o.key === range)?.label ?? '近 1 年';
-  const windowHint =
-    range === 'all' ? '全部数据' : `自 ${rangeStartDate(cutoff, range) ?? ''} 起`;
-  const dateSpan = `${dates[0] ?? ''} 至 ${dates[dates.length - 1] ?? ''}`;
-
-  const maOption = useMemo<EChartsCoreOption>(() => {
+  const maOption = useMemo<EChartsCoreOption | null>(() => {
+    const win = windowRef.current;
+    if (!win || chartRows.length === 0) return null;
     const colors = [palette.seriesSh, palette.seriesSz, palette.seriesMixed, palette.text];
     return {
-      ...baseOption(dates, `均线之上占比历史曲线（${rangeLabel}），${dateSpan}`, palette),
+      ...baseOption(dates, '均线之上占比历史曲线', palette, win),
       tooltip: {
         ...tooltipBase(palette),
         formatter: makeRowTooltip(rowByDate, (row) => [
@@ -198,16 +200,18 @@ export default function PanoramaCharts({ cutoff }: Props) {
       series: MA_SERIES.map((item, index) =>
         lineSeries(
           item.label,
-          filtered.map((row) => row[item.key]),
+          chartRows.map((row) => row[item.key]),
           colors[index],
           index === MA_SERIES.length - 1 ? 'dashed' : null,
         ),
       ),
     };
-  }, [dates, dateSpan, filtered, palette, rangeLabel, rowByDate]);
+  }, [chartRows, dates, palette, rowByDate]);
 
-  const upDownOption = useMemo<EChartsCoreOption>(() => {
-    const base = baseOption(dates, `每日涨跌历史曲线（${rangeLabel}），${dateSpan}`, palette, {
+  const upDownOption = useMemo<EChartsCoreOption | null>(() => {
+    const win = windowRef.current;
+    if (!win || chartRows.length === 0) return null;
+    const base = baseOption(dates, '每日涨跌历史曲线', palette, win, {
       boundaryGap: true,
       right: 58,
     });
@@ -243,10 +247,11 @@ export default function PanoramaCharts({ cutoff }: Props) {
           name: '上涨家数占比',
           type: 'line',
           yAxisIndex: 0,
-          data: filtered.map((row) => row.upRatio),
+          data: chartRows.map((row) => row.upRatio),
           showSymbol: false,
           connectNulls: false,
           smooth: false,
+          sampling: 'lttb',
           lineStyle: { color: palette.seriesSh, width: 1.7 },
           itemStyle: { color: palette.seriesSh },
           z: 3,
@@ -256,7 +261,7 @@ export default function PanoramaCharts({ cutoff }: Props) {
           type: 'bar',
           yAxisIndex: 1,
           barMaxWidth: 12,
-          data: filtered.map((row) =>
+          data: chartRows.map((row) =>
             row.medianReturn === null
               ? '-'
               : {
@@ -269,10 +274,12 @@ export default function PanoramaCharts({ cutoff }: Props) {
         },
       ],
     };
-  }, [dates, dateSpan, filtered, palette, rangeLabel, rowByDate]);
+  }, [chartRows, dates, palette, rowByDate]);
 
-  const highLowOption = useMemo<EChartsCoreOption>(() => {
-    const base = baseOption(dates, `250 日新高新低历史曲线（${rangeLabel}），${dateSpan}`, palette);
+  const highLowOption = useMemo<EChartsCoreOption | null>(() => {
+    const win = windowRef.current;
+    if (!win || chartRows.length === 0) return null;
+    const base = baseOption(dates, '250 日新高新低历史曲线', palette, win);
     return {
       ...base,
       tooltip: {
@@ -289,14 +296,16 @@ export default function PanoramaCharts({ cutoff }: Props) {
         name: '家',
       },
       series: [
-        lineSeries('250 日新高', filtered.map((row) => row.newHigh250), palette.up),
-        lineSeries('250 日新低', filtered.map((row) => row.newLow250), palette.down),
+        lineSeries('250 日新高', chartRows.map((row) => row.newHigh250), palette.up),
+        lineSeries('250 日新低', chartRows.map((row) => row.newLow250), palette.down),
       ],
     };
-  }, [dates, dateSpan, filtered, palette, rangeLabel, rowByDate]);
+  }, [chartRows, dates, palette, rowByDate]);
 
-  const amountOption = useMemo<EChartsCoreOption>(() => {
-    const base = baseOption(dates, `全市场成交额历史曲线（${rangeLabel}），${dateSpan}`, palette);
+  const amountOption = useMemo<EChartsCoreOption | null>(() => {
+    const win = windowRef.current;
+    if (!win || chartRows.length === 0) return null;
+    const base = baseOption(dates, '全市场成交额历史曲线', palette, win);
     return {
       ...base,
       tooltip: {
@@ -316,21 +325,23 @@ export default function PanoramaCharts({ cutoff }: Props) {
       series: [
         lineSeries(
           '全市场成交额',
-          filtered.map((row) => amountInYi(row.totalAmount)),
+          chartRows.map((row) => amountInYi(row.totalAmount)),
           palette.seriesSh,
         ),
         lineSeries(
           '250 日均值',
-          filtered.map((row) => amountInYi(row.amountMa250)),
+          chartRows.map((row) => amountInYi(row.amountMa250)),
           palette.seriesSz,
           'dashed',
         ),
       ],
     };
-  }, [dates, dateSpan, filtered, palette, rangeLabel, rowByDate]);
+  }, [chartRows, dates, palette, rowByDate]);
 
-  const concentrationOption = useMemo<EChartsCoreOption>(() => {
-    const base = baseOption(dates, `成交额集中度历史曲线（${rangeLabel}），${dateSpan}`, palette);
+  const concentrationOption = useMemo<EChartsCoreOption | null>(() => {
+    const win = windowRef.current;
+    if (!win || chartRows.length === 0) return null;
+    const base = baseOption(dates, '成交额集中度历史曲线', palette, win);
     return {
       ...base,
       tooltip: {
@@ -352,17 +363,17 @@ export default function PanoramaCharts({ cutoff }: Props) {
       series: [
         lineSeries(
           '前 1% 成交额占比',
-          filtered.map((row) => row.amountTop1Share),
+          chartRows.map((row) => row.amountTop1Share),
           palette.seriesSh,
         ),
         lineSeries(
           '前 10% 成交额占比',
-          filtered.map((row) => row.amountTop10Share),
+          chartRows.map((row) => row.amountTop10Share),
           palette.seriesMixed,
         ),
       ],
     };
-  }, [dates, dateSpan, filtered, palette, rangeLabel, rowByDate]);
+  }, [chartRows, dates, palette, rowByDate]);
 
   if (!rows) {
     return (
@@ -377,31 +388,80 @@ export default function PanoramaCharts({ cutoff }: Props) {
     );
   }
 
+  if (
+    chartRows.length === 0 ||
+    !zoom.window ||
+    !maOption ||
+    !upDownOption ||
+    !highLowOption ||
+    !amountOption ||
+    !concentrationOption
+  ) {
+    return (
+      <div className="mt-6 rounded-[2px] border border-line bg-surface px-4 py-6 text-[0.84rem] leading-[1.8] text-muted" role="status">
+        暂无市场全景历史数据。
+      </div>
+    );
+  }
+
+  const chartHint = `（${zoom.rangeLabel}），${zoom.firstDate} 至 ${zoom.lastDate}，${zoom.visibleCount} 个交易日`;
+
   return (
     <div className="mt-6 flex flex-col gap-[0.8rem]">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-[0.6rem] border border-line bg-surface px-4 py-3">
         <div>
           <p className="text-[0.84rem] font-semibold">时间范围 · 五张图共用</p>
           <p className="panorama-range__hint text-[0.72rem] text-muted">
-            截至 {cutoff} · {windowHint} · {filtered.length} 个交易日
+            截至 {cutoff} · {zoom.windowHint} · {zoom.visibleCount} 个交易日
           </p>
         </div>
-        <div className="inline-flex flex-wrap border border-line bg-surface" role="group" aria-label="时间范围">
-          {RANGE_OPTIONS.map((o) => (
+        <div className="flex flex-wrap items-center gap-x-[0.6rem] gap-y-[0.45rem]">
+          <div className="inline-flex flex-wrap border border-line bg-surface" role="group" aria-label="时间范围">
+            {RANGE_OPTIONS.map((o) => (
+              <button
+                key={o.key}
+                type="button"
+                className={`min-h-9 cursor-pointer border border-transparent border-t-2 px-[0.85rem] py-[0.3rem] text-[0.8rem] ${
+                  zoom.activePreset === o.key
+                    ? 'border-ink border-t-ink bg-surface-accent font-semibold text-accent-strong'
+                    : 'bg-transparent text-ink-soft hover:text-accent-strong'
+                }`}
+                aria-pressed={zoom.activePreset === o.key}
+                onClick={() => zoom.applyPreset(o.key)}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <div className="inline-flex flex-wrap items-center gap-[0.35rem]" role="group" aria-label="图表缩放与定位">
             <button
-              key={o.key}
               type="button"
-              className={`min-h-9 cursor-pointer border border-transparent border-t-2 px-[0.85rem] py-[0.3rem] text-[0.8rem] ${
-                range === o.key
-                  ? 'border-ink border-t-ink bg-surface-accent font-semibold text-accent-strong'
-                  : 'bg-transparent text-ink-soft hover:text-accent-strong'
-              }`}
-              aria-pressed={range === o.key}
-              onClick={() => setRange(o.key)}
+              className="min-h-10 min-w-10 cursor-pointer border border-line bg-surface px-[0.7rem] text-[0.78rem] text-ink-soft hover:border-ink hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-45"
+              onClick={zoom.zoomIn}
+              disabled={!zoom.canZoomIn}
+              title="放大时间轴（也可在图表上滚轮缩放）"
             >
-              {o.label}
+              放大
             </button>
-          ))}
+            <button
+              type="button"
+              className="min-h-10 min-w-10 cursor-pointer border border-line bg-surface px-[0.7rem] text-[0.78rem] text-ink-soft hover:border-ink hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-45"
+              onClick={zoom.zoomOut}
+              disabled={!zoom.canZoomOut}
+              title="缩小时间轴（也可在图表上滚轮缩放）"
+            >
+              缩小
+            </button>
+            <button
+              type="button"
+              className="min-h-10 cursor-pointer border border-line bg-surface px-[0.7rem] text-[0.78rem] text-ink-soft hover:border-ink hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-45"
+              onClick={zoom.goLatest}
+              disabled={!zoom.canGoLatest}
+              title="保持当前缩放，跳到最新交易日"
+            >
+              回到最新
+            </button>
+          </div>
         </div>
       </div>
 
@@ -412,8 +472,9 @@ export default function PanoramaCharts({ cutoff }: Props) {
         </header>
         <EChart
           option={maOption}
-          className="h-[315px] max-md:h-[250px]"
-          ariaLabel={`均线之上占比历史曲线（${rangeLabel}），${dateSpan}`}
+          className="h-[370px] max-md:h-[310px]"
+          ariaLabel={`均线之上占比历史曲线${chartHint}`}
+          onReady={(chart) => zoom.bindChart('ma', chart)}
         />
       </section>
 
@@ -424,8 +485,9 @@ export default function PanoramaCharts({ cutoff }: Props) {
         </header>
         <EChart
           option={upDownOption}
-          className="h-[315px] max-md:h-[250px]"
-          ariaLabel={`每日涨跌历史曲线（${rangeLabel}），${dateSpan}`}
+          className="h-[370px] max-md:h-[310px]"
+          ariaLabel={`每日涨跌历史曲线${chartHint}`}
+          onReady={(chart) => zoom.bindChart('updown', chart)}
         />
       </section>
 
@@ -436,8 +498,9 @@ export default function PanoramaCharts({ cutoff }: Props) {
         </header>
         <EChart
           option={highLowOption}
-          className="h-[315px] max-md:h-[250px]"
-          ariaLabel={`250 日新高新低历史曲线（${rangeLabel}），${dateSpan}`}
+          className="h-[370px] max-md:h-[310px]"
+          ariaLabel={`250 日新高新低历史曲线${chartHint}`}
+          onReady={(chart) => zoom.bindChart('highlow', chart)}
         />
       </section>
 
@@ -448,8 +511,9 @@ export default function PanoramaCharts({ cutoff }: Props) {
         </header>
         <EChart
           option={amountOption}
-          className="h-[315px] max-md:h-[250px]"
-          ariaLabel={`全市场成交额历史曲线（${rangeLabel}），${dateSpan}`}
+          className="h-[370px] max-md:h-[310px]"
+          ariaLabel={`全市场成交额历史曲线${chartHint}`}
+          onReady={(chart) => zoom.bindChart('amount', chart)}
         />
       </section>
 
@@ -460,10 +524,15 @@ export default function PanoramaCharts({ cutoff }: Props) {
         </header>
         <EChart
           option={concentrationOption}
-          className="h-[315px] max-md:h-[250px]"
-          ariaLabel={`成交额集中度历史曲线（${rangeLabel}），${dateSpan}`}
+          className="h-[370px] max-md:h-[310px]"
+          ariaLabel={`成交额集中度历史曲线${chartHint}`}
+          onReady={(chart) => zoom.bindChart('concentration', chart)}
         />
       </section>
+
+      <p className="text-[0.72rem] leading-[1.7] text-muted">
+        图表上滚轮缩放、按住左右拖动平移，底部滑轨可拖动或拉伸；手机双指捏合缩放、单指左右拖动。五张图共用同一可见区间，缩放与平移只调整可见窗口，不重新取数。
+      </p>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import type { EChartsCoreOption, EChartsType } from 'echarts/core';
 import EChart from './EChart';
@@ -6,6 +6,14 @@ import { useTheme } from './useTheme';
 import shSnapshotUrl from '../../data/snapshots/screener/sh000001.json?url';
 import szSnapshotUrl from '../../data/snapshots/screener/sz399006.json?url';
 import { chartPalette, seriesColor, type ChartPalette } from '../lib/theme';
+import {
+  buildDataZoom,
+  clampChartWindow,
+  latestChartWindow,
+  windowFromZoomEvent,
+  zoomChartWindow,
+  type ChartWindow,
+} from '../lib/chart-zoom';
 import {
   INDEX_META,
   INDEX_ORDER,
@@ -153,16 +161,21 @@ function downloadDataUrl(dataUrl: string, filename: string): void {
   a.remove();
 }
 
+const MIN_SCREENER_VISIBLE_YEARS = 3;
+
+function yearLabels(result: YearlyResult, cutoff: string): string[] {
+  const partialYear = Number(cutoff.slice(0, 4));
+  const isPartial = cutoff < `${partialYear}-12-31`;
+  return result.years.map((y) => (isPartial && y === partialYear ? `${y}*` : String(y)));
+}
+
 function buildChartOption(
   result: YearlyResult,
   cutoff: string,
   palette: ChartPalette,
+  window: ChartWindow,
 ): EChartsCoreOption {
-  const partialYear = Number(cutoff.slice(0, 4));
-  const isPartial = cutoff < `${partialYear}-12-31`;
-  const labels = result.years.map((y) =>
-    isPartial && y === partialYear ? `${y}*` : String(y),
-  );
+  const labels = yearLabels(result, cutoff);
 
   return {
     animationDuration: 320,
@@ -187,7 +200,7 @@ function buildChartOption(
       left: 46,
       right: 14,
       top: result.series.length > 1 ? 40 : 18,
-      bottom: 30,
+      bottom: 74,
     },
     tooltip: {
       trigger: 'axis',
@@ -236,6 +249,9 @@ function buildChartOption(
       axisLabel: { color: palette.text, fontSize: 11 },
       splitLine: { lineStyle: { color: palette.grid, type: 'dashed' } },
     },
+    dataZoom: buildDataZoom(palette, window, result.years.length, {
+      minVisible: MIN_SCREENER_VISIBLE_YEARS,
+    }),
     series: result.series.map((s) => {
       const color = seriesColor(palette, s);
       return {
@@ -327,11 +343,51 @@ export default function ScreenerIsland({ cutoff }: Props) {
     () => (view && datasets ? evaluateView(view, datasets) : null),
     [view, datasets],
   );
+  const [chartZoom, setChartZoom] = useState<ChartWindow | null>(null);
+  const totalChartYears = result?.years.length ?? 0;
+  const activeChartWindow = useMemo<ChartWindow | null>(() => {
+    if (totalChartYears <= 0) return null;
+    return clampChartWindow(
+      chartZoom ?? { start: 0, end: totalChartYears - 1 },
+      totalChartYears,
+      MIN_SCREENER_VISIBLE_YEARS,
+    );
+  }, [chartZoom, totalChartYears]);
+  const chartWindowRef = useRef<ChartWindow | null>(activeChartWindow);
+  chartWindowRef.current = activeChartWindow;
+  const totalChartYearsRef = useRef(totalChartYears);
+  totalChartYearsRef.current = totalChartYears;
   const chartOption = useMemo(
     () =>
-      result && result.series.length ? buildChartOption(result, cutoff, palette) : null,
+      result && result.series.length && chartWindowRef.current
+        ? buildChartOption(result, cutoff, palette, chartWindowRef.current)
+        : null,
     [result, cutoff, palette],
   );
+  const applyChartWindow = useCallback((next: ChartWindow | null) => {
+    const total = totalChartYearsRef.current;
+    if (!next || total <= 0) return;
+    const clamped = clampChartWindow(next, total, MIN_SCREENER_VISIBLE_YEARS);
+    if (!clamped) return;
+    const existing = chartWindowRef.current;
+    if (existing && existing.start === clamped.start && existing.end === clamped.end) return;
+    chartWindowRef.current = clamped;
+    setChartZoom(clamped);
+    chartRef.current?.dispatchAction({
+      type: 'dataZoom',
+      startValue: clamped.start,
+      endValue: clamped.end,
+    });
+  }, []);
+  const handleChartZoom = useCallback(
+    (params: unknown) => {
+      const total = totalChartYearsRef.current;
+      const next = windowFromZoomEvent(params, total, MIN_SCREENER_VISIBLE_YEARS);
+      if (next) applyChartWindow(next);
+    },
+    [applyChartWindow],
+  );
+  const chartZoomHandlerRef = useRef<((params: unknown) => void) | null>(null);
 
   const updateMeta = (next: SyncMeta) => {
     metaRef.current = next;
@@ -1730,29 +1786,111 @@ export default function ScreenerIsland({ cutoff }: Props) {
       </div>
 
       <section className="mt-[1.9rem]" aria-labelledby="screener-chart-title">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
-          <h2 id="screener-chart-title" className="text-[1.45rem]">年度满足天数</h2>
-          <p className="text-[0.85rem] text-muted">按自然年统计 · 折线图</p>
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.45rem] border-b border-line pb-2">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-[0.35rem]">
+            <h2 id="screener-chart-title" className="text-[1.45rem]">年度满足天数</h2>
+            <p className="text-[0.85rem] text-muted">按自然年统计 · 折线图</p>
+          </div>
+          {result.series.length > 0 && activeChartWindow && (
+            <div className="inline-flex flex-wrap items-center gap-[0.35rem]" role="group" aria-label="图表缩放与定位">
+              <button
+                type="button"
+                className="min-h-10 min-w-10 cursor-pointer border border-line bg-surface px-[0.7rem] text-[0.78rem] text-ink-soft hover:border-ink hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-45"
+                onClick={() =>
+                  applyChartWindow(
+                    zoomChartWindow(
+                      chartWindowRef.current,
+                      totalChartYearsRef.current,
+                      0.65,
+                      MIN_SCREENER_VISIBLE_YEARS,
+                    ),
+                  )
+                }
+                disabled={
+                  !activeChartWindow ||
+                  totalChartYears <= 0 ||
+                  activeChartWindow.end - activeChartWindow.start + 1 <=
+                    Math.min(MIN_SCREENER_VISIBLE_YEARS, totalChartYears)
+                }
+                title="放大时间轴（也可在图表上滚轮缩放）"
+              >
+                放大
+              </button>
+              <button
+                type="button"
+                className="min-h-10 min-w-10 cursor-pointer border border-line bg-surface px-[0.7rem] text-[0.78rem] text-ink-soft hover:border-ink hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-45"
+                onClick={() =>
+                  applyChartWindow(
+                    zoomChartWindow(
+                      chartWindowRef.current,
+                      totalChartYearsRef.current,
+                      1.5,
+                      MIN_SCREENER_VISIBLE_YEARS,
+                    ),
+                  )
+                }
+                disabled={
+                  !activeChartWindow ||
+                  activeChartWindow.end - activeChartWindow.start + 1 >= totalChartYears
+                }
+                title="缩小时间轴（也可在图表上滚轮缩放）"
+              >
+                缩小
+              </button>
+              <button
+                type="button"
+                className="min-h-10 cursor-pointer border border-line bg-surface px-[0.7rem] text-[0.78rem] text-ink-soft hover:border-ink hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-45"
+                onClick={() =>
+                  applyChartWindow(
+                    latestChartWindow(
+                      chartWindowRef.current,
+                      totalChartYearsRef.current,
+                      MIN_SCREENER_VISIBLE_YEARS,
+                    ),
+                  )
+                }
+                disabled={!activeChartWindow || activeChartWindow.end >= totalChartYears - 1}
+                title="保持当前缩放，跳到最新年份"
+              >
+                回到最新
+              </button>
+            </div>
+          )}
         </div>
-        {result.series.length > 0 && chartOption ? (
+        {result.series.length > 0 && chartOption && activeChartWindow ? (
           <>
             <p className="chart-summary text-[0.84rem] leading-[1.8] text-ink-soft" aria-live="polite">{describeResultForAria(result)}</p>
             <EChart
               option={chartOption}
-              className="mt-[0.35rem] h-[360px] max-md:h-[290px]"
-              ariaLabel={`年度满足天数折线图。${describeResultForAria(result)}`}
+              className="mt-[0.35rem] h-[400px] max-md:h-[330px]"
+              ariaLabel={`年度满足天数折线图（${yearLabels(result, cutoff)[activeChartWindow.start] ?? ''} 至 ${yearLabels(result, cutoff)[activeChartWindow.end] ?? ''}，共 ${activeChartWindow.end - activeChartWindow.start + 1} 年）。${describeResultForAria(result)}`}
               eager={chartEager}
               onReady={(chart) => {
+                const previous = chartRef.current;
+                if (previous && previous !== chart && chartZoomHandlerRef.current) {
+                  previous.off('datazoom', chartZoomHandlerRef.current);
+                }
                 chartRef.current = chart;
-                if (chart && pendingPngRef.current) {
+                if (!chart) return;
+                chartZoomHandlerRef.current = handleChartZoom;
+                chart.on('datazoom', handleChartZoom);
+                const current = chartWindowRef.current;
+                if (current) {
+                  chart.dispatchAction({
+                    type: 'dataZoom',
+                    startValue: current.start,
+                    endValue: current.end,
+                  });
+                }
+                if (pendingPngRef.current) {
                   pendingPngRef.current = false;
                   // 等图表初次渲染 / 入场动画完成后再取 canvas，避免导出半张图。
                   window.setTimeout(exportPng, 450);
                 }
               }}
             />
-            <p className="mt-[0.4rem] text-[0.72rem] leading-[1.7] text-faint">
-              未满年以 * 标注。当前数据截至 {cutoff}；空值 / 无数据的年份不画 0（折线断开）。
+            <p className="screener-chart-hint mt-[0.4rem] text-[0.72rem] leading-[1.7] text-faint">
+              显示 {yearLabels(result, cutoff)[activeChartWindow.start] ?? ''} 至 {yearLabels(result, cutoff)[activeChartWindow.end] ?? ''} 年（共 {activeChartWindow.end - activeChartWindow.start + 1} 年）。未满年以 * 标注。当前数据截至 {cutoff}；空值 / 无数据的年份不画 0（折线断开）。图表上滚轮缩放、按住左右拖动平移，底部滑轨可拖动或拉伸；手机双指捏合缩放、单指左右拖动。
             </p>
           </>
         ) : (

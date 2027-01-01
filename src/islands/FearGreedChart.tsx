@@ -4,6 +4,7 @@ import EChart from './EChart';
 import { useTheme } from './useTheme';
 import fearGreedUrl from '../../data/snapshots/fear-greed.json?url';
 import { chartPalette, type ChartPalette } from '../lib/theme';
+import { buildDataZoom } from '../lib/chart-zoom';
 import { RANGE_OPTIONS, type RangeKey } from '../lib/sentiment';
 import {
   MIN_FEAR_GREED_VISIBLE_DAYS,
@@ -23,13 +24,6 @@ interface Props {
   cutoff: string;
 }
 
-function withAlpha(hex: string, alpha: number): string {
-  const match = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!match) return hex;
-  const value = Number.parseInt(match[1], 16);
-  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
-}
-
 function buildOption(
   rows: FearGreedPoint[],
   initialWindow: FearGreedWindow,
@@ -41,7 +35,6 @@ function buildOption(
   for (let i = 1; i < rows.length; i += 1) {
     previousByDate.set(rows[i].date, rows[i - 1].value);
   }
-  const minValueSpan = Math.max(0, Math.min(MIN_FEAR_GREED_VISIBLE_DAYS - 1, rows.length - 1));
   const startDate = dates[initialWindow.start] ?? '';
   const endDate = dates[initialWindow.end] ?? '';
 
@@ -97,54 +90,9 @@ function buildOption(
       axisLabel: { color: palette.text, fontSize: 11 },
       splitLine: { lineStyle: { color: palette.grid, type: 'dashed' } },
     },
-    dataZoom: [
-      {
-        type: 'inside',
-        xAxisIndex: 0,
-        filterMode: 'filter',
-        startValue: initialWindow.start,
-        endValue: initialWindow.end,
-        minValueSpan: minValueSpan,
-        zoomOnMouseWheel: true,
-        moveOnMouseMove: true,
-        moveOnMouseWheel: false,
-        zoomLock: false,
-        preventDefaultMouseMove: true,
-        throttle: 60,
-      },
-      {
-        type: 'slider',
-        xAxisIndex: 0,
-        filterMode: 'filter',
-        startValue: initialWindow.start,
-        endValue: initialWindow.end,
-        minValueSpan: minValueSpan,
-        zoomLock: false,
-        brushSelect: false,
-        showDetail: false,
-        showDataShadow: 'auto',
-        height: 26,
-        bottom: 8,
-        backgroundColor: palette.surface,
-        borderColor: palette.grid,
-        fillerColor: withAlpha(palette.seriesSh, 0.12),
-        handleSize: '120%',
-        handleStyle: { color: palette.surface, borderColor: palette.seriesSh, borderWidth: 1.5 },
-        moveHandleStyle: { color: palette.seriesSh, opacity: 0.55 },
-        emphasis: {
-          handleStyle: { color: palette.surface, borderColor: palette.seriesSh, borderWidth: 2 },
-          moveHandleStyle: { color: palette.seriesSh, opacity: 0.8 },
-        },
-        dataBackground: {
-          lineStyle: { color: palette.axis, width: 1, opacity: 0.55 },
-          areaStyle: { color: palette.grid, opacity: 0.35 },
-        },
-        selectedDataBackground: {
-          lineStyle: { color: palette.seriesSh, width: 1 },
-          areaStyle: { color: withAlpha(palette.seriesSh, 0.12) },
-        },
-      },
-    ],
+    dataZoom: buildDataZoom(palette, initialWindow, rows.length, {
+      minVisible: MIN_FEAR_GREED_VISIBLE_DAYS,
+    }),
     series: [
       {
         name: '恐贪指数',
