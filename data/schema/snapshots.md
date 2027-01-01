@@ -2,8 +2,8 @@
 
 > 数据随站点发布，页面显示的「数据截止」来自快照元数据。
 > 阶段一一期生成脚本：`scripts/snapshots/build_snapshots.py --source <a-stock-data 日线目录>`。
-> 阶段二自动取数脚本：`python3 -m scripts.data.update_snapshots --slot 1630` / `--slot 1830`（主备源切换、校验失败不覆盖旧快照、原始响应 `--raw-dir` 留档）；RPS 快照由 `python3 -m scripts.rps.update_daily --slot 1630|1830` 在指数 / 广度更新后生成；GitHub Actions 工作流：`.github/workflows/update-data.yml`（手动 / 兜底定时；2C-3 起由 Cloudflare Cron 派发）。
-> RPS 全市场日 K 本地缓存脚本：`python3 -m scripts.rps.fetch_kline`（首次全量 / `--incremental` 增量 / `--refresh` 全量刷新），缓存默认在 `.cache/a-stock/`（已 gitignore，不进仓库）。
+> 阶段二自动取数脚本：`python3 -m scripts.data.update_snapshots --slot 1630` / `--slot 1830`（主备源切换、校验失败不覆盖旧快照、原始响应 `--raw-dir` 留档）；RPS 快照由 `python3 -m scripts.rps.update_daily --slot 1630|1830 --store r2` 在指数 / 广度更新后生成；GitHub Actions 工作流：`.github/workflows/update-data.yml`（手动 / 兜底定时；2C-3 起由 Cloudflare Cron 派发）。
+> 全市场日 K 云端存储：`scripts/market/`（Cloudflare R2 独立行情桶 `stock-workbench-market-data`，Parquet 分片 + DuckDB 读写）；本机缓存脚本 `python3 -m scripts.rps.fetch_kline`（首次全量 / `--incremental` 增量 / `--refresh` 全量刷新）默认写 `.cache/a-stock/`（已 gitignore，不进仓库），可用 `python3 -m scripts.market.bootstrap` 一次性上传到 R2。
 
 ## 文件
 
@@ -64,9 +64,28 @@
 - 口径（`rps-v1`）：窗口 5 / 20 / 50 / 120 / 250 个**市场交易日**（交易日历取站内上证日线快照）；区间涨幅 = 截止日前复权收盘价 / N 个市场交易日前收盘价 − 1；基准日停牌取该日前最近收盘；横截面 RPS 百分位 = 平均名次 /（该窗口有效样本数 − 1）× 100，并列取平均名次；单样本窗口记 50.0。
 - 缺失：截止日无收盘（停牌 / 退市 / 数据未更新）不参与排名；上市不足 N 个交易日，或基准日前复权价非正（老股除权口径导致）时该窗口 RPS 与涨幅均记 `null`，不参与该窗口排名与筛选。
 - 数据源：股票清单来自腾讯全市场榜单（`aStock` + `bjs` 合并去重）；前复权收盘价来自同花顺 `single_kline`（单只全历史，一次返回）；同花顺对部分沪市 ST 股票返回空数据，改用腾讯 `newfqkline` 兜底（近 640 根，缓存记录来源）；接口口径来自仓库内 `a-stock-data` skill，不编造缺失值。
-- 本地缓存：每只股票 `raw/<symbol>.json.gz`（不复权 OHLCV + amount）与 `qfq/<symbol>.json.gz`（前复权收盘价），另有 `universe.json`、`fetch-status.json`；支持断点补缺、`--incremental` 只刷新近段、`--refresh` 全量重抓。
-- 自动更新：`scripts/rps/update_daily.py` 取上证日线快照最后一天为截止日；当日快照已存在且校验通过时直接跳过；否则用临时缓存抓全市场近 700 天前复权收盘价并生成快照。A 股收盘后部分个股尚无当日收盘时，`--slot 1630` 按「等待 18:30 补跑」退出 0 且不覆盖旧快照，`--slot 1830` 覆盖率仍不足 90% 则失败退出 1。
+- 本地缓存：每只股票 `raw/<symbol>.json.gz`（不复权 OHLCV + amount）与 `qfq/<symbol>.json.gz`（前复权收盘价），另有 `universe.json`、`fetch-status.json`；支持断点补缺、`--incremental` 只刷新近段、`--refresh` 全量重抓。本地缓存仅作开发 / 首次导入来源，云端真源在 R2 行情桶。
+- 自动更新（云端）：`scripts/rps/update_daily.py --store r2` 取上证日线快照最后一天为截止日；当日快照已存在且校验通过时直接跳过；否则从行情 R2 桶读取股票清单、前复权滚动窗口与当年分片到临时缓存，只抓增量日 K（前复权先刷短窗口，检测到除权除息导致历史前复权价变化时自动回补 520 个自然日以覆盖整个窗口），校验通过后写回 R2，再生成 `data/snapshots/rps.json`。未配置行情 R2（或 `--store local`）时退回临时缓存抓全市场近 700 天前复权收盘价，便于本机离线开发。A 股收盘后部分个股尚无当日收盘时，`--slot 1630` 按「等待 18:30 补跑」退出 0 且不覆盖旧快照与旧 R2 数据，`--slot 1830` 覆盖率仍不足 90% 则失败退出 1。
 - 校验：`validate_rps_snapshot` 检查列顺序、代码升序唯一、RPS 在 0–100、`validCounts` / `strongCounts` / `rankedCount` 与 `rows` 自洽。
+
+## 全市场日 K 云端存储（R2）
+
+- 独立桶 `stock-workbench-market-data`（保持私有，不绑定 Worker、不公开访问）；独立 S3 API Token 与 Actions Secrets `MARKET_R2_ACCOUNT_ID` / `MARKET_R2_ACCESS_KEY_ID` / `MARKET_R2_SECRET_ACCESS_KEY` / `MARKET_R2_BUCKET_NAME`，不与备份桶 `stock-workbench-backups` 混用。
+- 对象布局：
+
+```text
+kline/raw/YYYY.parquet      不复权 OHLCV + amount（code, date, open, high, low, close, volume, amount）
+kline/qfq/YYYY.parquet      前复权收盘价（code, date, close）
+window/qfq-latest.parquet   全市场最近 320 个交易日前复权收盘价（RPS 日更读取）
+universe/latest.json        股票清单（含代码 / 名称 / 停牌）
+meta/latest.json            截止日、来源、分区统计、窗口统计、抓取时间、每只股票来源
+```
+
+- 列类型：`code` / `date` 为字符串（日期 `YYYY-MM-DD`），价格 / 成交量 / 成交额为双精度数值，缺失保留 `null` 不编造 0；Parquet 按 `code, date` 排序，ZSTD 压缩，可被 DuckDB `read_parquet` 直接查询。
+- 一次性导入：`python3 -m scripts.market.bootstrap` 把本机 `.cache/a-stock/` 的 universe / raw / qfq 转成按年份分片的 Parquet 上传，并生成 `window/qfq-latest.parquet`（最近 `--window-days` 个市场交易日，默认 320）与 `meta/latest.json`。
+- 每日同步（`update-data.yml`）：从 R2 恢复清单 / 前复权窗口 / 当年 raw 分片到临时缓存 → 抓取增量（raw 与 qfq 都只补近期，除权除息触发前复权回补）→ 校验 RPS 覆盖率达到门槛 → 生成新的 raw 当年分片、qfq 当年分片、window、universe、meta 并上传（meta 最后写）→ 最后写 `data/snapshots/rps.json` 与 manifest。任一抓取 / 校验失败时不写 R2、不覆盖旧快照；`--slot 1630` 覆盖不足退出 0 等待 18:30。
+- 口径说明：前复权价格在除权除息后会整体重算，因此 `kline/qfq/YYYY.parquet` 为 bootstrap 快照且每日只重写当年分片；RPS 使用每日重写的 `window/qfq-latest.parquet`。历史回测需要复权价时，应以 raw 历史 + 复权口径或按需重建 qfq 分片为准，不要把旧年份 qfq 分片当成永远不变的复权序列。
+- `meta/latest.json` 关键字段：`schemaVersion`（1）、`kind`（`market-data`）、`asOf`、`updatedAt`、`source`、`scope`、`windowTradingDays`、`universe`（key / count / fetchedAt / source）、`window`（key / requestedTradingDays / rowCount / symbolCount / dateCount / start / end / bytes）、`raw` / `qfq`（partitionBy / totalRows / partitions[]，每个分片含 year / key / rowCount / symbolCount / dateCount / start / end / bytes）、`sources`（每只股票 raw / qfq 来源，用于保留同花顺 / 腾讯 ST 兜底选择）、`lastSync`（mode / cutoff / at / fetchedAt）。
 
 ## 校验
 

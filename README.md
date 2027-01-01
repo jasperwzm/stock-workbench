@@ -43,7 +43,7 @@ stock-workbench/
 ├── data/
 │   ├── snapshots/     # 随站发布的公开快照
 │   └── schema/        # 数据字典 / 校验规则
-├── scripts/           # Python 数据管道（scripts/data）与备份 / 恢复（scripts/backup）
+├── scripts/           # Python 数据管道（data / rps / market）与备份 / 恢复（backup）
 ├── workers/           # Cloudflare Workers API + D1 迁移 + Cron
 ├── tests/             # 测试用例与 fixture（unit / workers / python / e2e）
 ├── docs/              # 需求 / 技术方案 / 规划 / 实施与验收手册
@@ -66,7 +66,7 @@ stock-workbench/
 
 ## 二期部署与验收
 
-二期首次部署前需准备 Cloudflare D1 / R2、替换 `workers/wrangler.toml` 的 `database_id` 占位符、配置 GitHub Actions Secrets / Variables 与 Worker Secrets，并应用远程 D1 迁移（0001–0005）；Worker 变更需手动部署，不随 push 自动上线。备份、恢复演练与完整验收清单见[阶段二部署与验收手册](./docs/阶段二部署与验收手册.md)。
+二期首次部署前需准备 Cloudflare D1 / R2（备份桶 `stock-workbench-backups` + 行情桶 `stock-workbench-market-data`）、替换 `workers/wrangler.toml` 的 `database_id` 占位符、配置 GitHub Actions Secrets / Variables 与 Worker Secrets，并应用远程 D1 迁移（0001–0005）；Worker 变更需手动部署，不随 push 自动上线。备份、行情首次导入、恢复演练与完整验收清单见[阶段二部署与验收手册](./docs/阶段二部署与验收手册.md)。
 
 ## 本地开发
 
@@ -85,7 +85,7 @@ python3 -m unittest discover -s tests/python  # 数据源 / 备份 / 恢复离�
 ```
 
 - 数据快照字段说明见 [data/schema/snapshots.md](./data/schema/snapshots.md)；
-- 指数 / 广度 / 情绪指数快照由 `scripts/data/update_snapshots.py` 自动更新；相对强度 RPS 由 `scripts/rps/` 抓取全市场日 K（本地缓存 `.cache/a-stock/`，不入库）并生成 `data/snapshots/rps.json`；一期静态快照重跑 `scripts/snapshots/build_snapshots.py --source <日线目录>`；
+- 指数 / 广度 / 情绪指数快照由 `scripts/data/update_snapshots.py` 自动更新；相对强度 RPS 由 `scripts/rps/` 抓取全市场日 K 并生成 `data/snapshots/rps.json`；全市场日 K 历史以 Parquet 分片存 Cloudflare R2 行情桶（`scripts/market/`：本机缓存一次性导入 `python3 -m scripts.market.bootstrap`，每日盘后工作流读写 R2 增量；本地 `.cache/a-stock/` 仅是开发缓存，不入库）；一期静态快照重跑 `scripts/snapshots/build_snapshots.py --source <日线目录>`；
 - 内容放在 `content/`（目录与 frontmatter 约定见阶段一需求分析第六节）；改完 push，Actions 自动发布。
 - 写作列表现有内容均为**示例**，上线前可直接替换。
 - 一期只做浅色；绿色只用于「涨 / 跌」数据语义（红涨绿跌），其余用冷灰纸底 + 黑白灰单色。
