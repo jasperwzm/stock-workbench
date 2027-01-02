@@ -1,6 +1,6 @@
 name: Update Market Data
 
-# 交易日盘后更新六项公开快照：上证 / 创业板日线、市场广度、自建 A 股情绪指数、相对强度 RPS、市场全景图。
+# 交易日盘后更新七项公开快照：上证 / 创业板日线、市场广度、自建 A 股情绪指数、相对强度 RPS、市场全景图、板块热力图。
 # - 主调度：Cloudflare Cron（2C-3）通过 workflow_dispatch 触发 16:30 / 18:30 两档；
 # - 兜底：Actions schedule 低频触发（周一至周五，节假日由交易日探针判定，不按工作日硬更新）；
 # - 手动补跑：Actions 页面 Run workflow，可选档位与回放时间。
@@ -98,7 +98,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           echo "pushed=false" >> "$GITHUB_OUTPUT"
 
-          # 允许提交的路径：只限自动取数负责的七份快照 / 元数据文件。
+          # 允许提交的路径：只限自动取数负责的八份快照 / 元数据文件。
           allowed_paths="$(printf '%s\n' \
             'data/snapshots/screener/sh000001.json' \
             'data/snapshots/screener/sz399006.json' \
@@ -106,6 +106,7 @@ jobs:
             'data/snapshots/fear-greed.json' \
             'data/snapshots/rps.json' \
             'data/snapshots/panorama.json' \
+            'data/snapshots/sector-heatmap.json' \
             'data/snapshots/manifest.json')"
 
           check_only_allowed_paths() {
@@ -132,9 +133,9 @@ jobs:
             fi
             # 失败（抓取或校验不过）时脚本退出码非 0，本步骤立即失败：不提交、不覆盖旧快照。
             python3 -m scripts.data.update_snapshots "${args[@]}"
-            # RPS 与市场全景依赖刚更新的上证日线截止日；两者都已是当日时脚本内部直接跳过，不联网。
+            # RPS、市场全景与板块热力图依赖刚更新的上证日线截止日；都已是当日时脚本内部直接跳过。
             # --store r2：读写独立行情 R2 桶（全市场日 K Parquet 分片 / 滚动窗口 / 清单 / meta）；
-            # 校验通过后追加 data/snapshots/rps.json 与 data/snapshots/panorama.json。
+            # 校验通过后写入 data/snapshots/rps.json、panorama.json 与 sector-heatmap.json。
             python3 -m scripts.rps.update_daily --slot "$SLOT" --store r2
 
             status_file="$(mktemp)"

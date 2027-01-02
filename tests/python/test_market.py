@@ -17,6 +17,12 @@ from scripts.market.panorama import (
     write_panorama_snapshot,
 )
 from scripts.market.parquet import QFQ_COLUMNS, RAW_COLUMNS
+from scripts.market.sector_heatmap import (
+    SECTOR_HEATMAP_PATH,
+    SectorHeatmapValidationError,
+    build_sector_heatmap_snapshot,
+    write_sector_heatmap_snapshot,
+)
 from scripts.market.store import MARKET_ENV_PREFIX, market_env_configured
 from scripts.market.sync import (
     META_KEY,
@@ -50,6 +56,34 @@ CALENDAR = [
     "2026-01-09",
     "2026-01-12",
 ]
+
+
+class FakeSectorClient:
+    """极小腾讯板块榜响应：hy / hy2 / gn 各一条，避免离线测试联网。"""
+
+    def get(self, url: str, headers: Any = None, encoding: str = "utf-8") -> str:
+        from urllib.parse import parse_qs, urlparse
+
+        board_type = parse_qs(urlparse(url).query)["board_type"][0]
+        prefix = {"hy": "pt0180", "hy2": "pt0181", "gn": "pt02GN"}[board_type]
+        row = {
+            "code": f"{prefix}0001",
+            "name": f"{board_type}板块",
+            "zdf": "1.23",
+            "zdf_d5": "2.34",
+            "zdf_d20": "-1.11",
+            "zdf_y": "5.67",
+            "turnover": "10000",
+            "zsz": "200",
+            "ltsz": "150",
+            "hsl": "1.5",
+            "zgb": "10/20",
+            "lzg": {"code": "sh600000", "name": "领涨股", "zdf": "10.01"},
+        }
+        return json.dumps(
+            {"code": 0, "msg": "ok", "data": {"total": 1, "offset": 0, "rank_list": [row]}},
+            ensure_ascii=False,
+        )
 
 
 class FakeStore:
@@ -544,9 +578,11 @@ class DailyCloudFlowTests(unittest.TestCase):
                     slot="1830",
                     min_coverage=0.9,
                     window_days=3,
+                    sector_client=FakeSectorClient(),
                 )
             self.assertTrue(result["changed"])
             self.assertTrue(result["panoramaChanged"])
+            self.assertTrue(result["sectorHeatmapChanged"])
             self.assertEqual(result["date"], "2026-01-12")
             self.assertIn("参与排名 2 / 全市场 2", result["message"])
             self.assertFalse(seen["qfq_only"])
@@ -563,11 +599,18 @@ class DailyCloudFlowTests(unittest.TestCase):
             self.assertEqual(panorama["latest"]["date"], "2026-01-12")
             self.assertEqual(panorama["latest"]["totalAmount"], 30000)
             self.assertEqual(panorama["latest"]["samples"]["active"], 2)
+            sector = json.loads(
+                (data_dir / SECTOR_HEATMAP_PATH).read_text(encoding="utf-8")
+            )
+            self.assertEqual(sector["date"], "2026-01-12")
+            self.assertEqual(sector["counts"], {"industries": 1, "industries2": 1, "concepts": 1})
+            self.assertEqual(sector["fetchedAt"], snapshot["fetchedAt"])
             manifest = json.loads((data_dir / "manifest.json").read_text(encoding="utf-8"))
             by_path = {item["path"]: item for item in manifest["files"]}
             self.assertEqual(by_path["rps.json"]["date"], "2026-01-12")
             self.assertEqual(by_path[PANORAMA_PATH]["date"], "2026-01-12")
             self.assertEqual(by_path[PANORAMA_PATH]["rowCount"], 6)
+            self.assertEqual(by_path[SECTOR_HEATMAP_PATH]["date"], "2026-01-12")
             self.assertEqual(manifest["dataCutoff"], "2026-01-12")
             meta = json.loads(store.objects[META_KEY].decode("utf-8"))
             self.assertEqual(meta["asOf"], "2026-01-12")
@@ -631,9 +674,12 @@ class DailyCloudFlowTests(unittest.TestCase):
                 return 0
 
             with mock.patch("scripts.rps.update_daily.run_fetch", side_effect=fake_fetch):
-                first = run_daily_update(data_dir, store=store, engine=engine)
+                first = run_daily_update(
+                    data_dir, store=store, engine=engine, sector_client=FakeSectorClient()
+                )
             self.assertTrue(first["changed"])
             self.assertTrue(first["panoramaChanged"])
+            self.assertTrue(first["sectorHeatmapChanged"])
             panorama = json.loads((data_dir / PANORAMA_PATH).read_text(encoding="utf-8"))
             self.assertEqual(panorama["date"], "2026-01-12")
             puts = len(store.put_order)
@@ -673,6 +719,55 @@ class DailyCloudFlowTests(unittest.TestCase):
             self.assertFalse((data_dir / "rps.json").exists())
             self.assertFalse((data_dir / PANORAMA_PATH).exists())
 
+    def test_cloud_sector_fetch_failure_keeps_old_snapshots_and_r2(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_name:
+            tmp = Path(tmp_name)
+            cache = make_cache(tmp, CALENDAR[:-1])
+            store = FakeStore()
+            engine = FakeParquetEngine()
+            bootstrap_upload(cache, store, calendar=CALENDAR[:-1], window_days=3, engine=engine)
+            data_dir = make_data_dir(tmp, CALENDAR)
+            self._write_panorama_baseline(data_dir, cache)
+            before_panorama = (data_dir / PANORAMA_PATH).read_bytes()
+            # 先放一份旧日板块快照，模拟接口故障时必须保留。
+            old_sector = build_sector_heatmap_snapshot(
+                FakeSectorClient(), date=CALENDAR[-2], fetched_at="2026-01-09T08:05:00Z"
+            )
+            write_sector_heatmap_snapshot(
+                old_sector,
+                output_path=data_dir / SECTOR_HEATMAP_PATH,
+                manifest_path=data_dir / "manifest.json",
+                update_manifest=True,
+            )
+            before_sector = (data_dir / SECTOR_HEATMAP_PATH).read_bytes()
+            before_store = dict(store.objects)
+            before_order = list(store.put_order)
+
+            class FailingSectorClient:
+                def get(self, url: str, headers: Any = None, encoding: str = "utf-8") -> str:
+                    raise RuntimeError("模拟腾讯板块榜不可用")
+
+            def fake_fetch(cache_dir: Path, **kwargs: Any) -> int:
+                self._append_cutoff_day(cache_dir, "2026-01-12")
+                return 0
+
+            with mock.patch("scripts.rps.update_daily.run_fetch", side_effect=fake_fetch):
+                with self.assertRaises(SectorHeatmapValidationError):
+                    run_daily_update(
+                        data_dir,
+                        store=store,
+                        engine=engine,
+                        slot="1830",
+                        min_coverage=0.9,
+                        window_days=3,
+                        sector_client=FailingSectorClient(),
+                    )
+            self.assertEqual(store.objects, before_store)
+            self.assertEqual(store.put_order, before_order)
+            self.assertFalse((data_dir / "rps.json").exists())
+            self.assertEqual((data_dir / PANORAMA_PATH).read_bytes(), before_panorama)
+            self.assertEqual((data_dir / SECTOR_HEATMAP_PATH).read_bytes(), before_sector)
+
     def test_cloud_does_not_skip_when_panorama_is_stale(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_name:
             tmp = Path(tmp_name)
@@ -700,7 +795,9 @@ class DailyCloudFlowTests(unittest.TestCase):
                 return 0
 
             with mock.patch("scripts.rps.update_daily.run_fetch", side_effect=fake_fetch):
-                first = run_daily_update(data_dir, store=store, engine=engine)
+                first = run_daily_update(
+                    data_dir, store=store, engine=engine, sector_client=FakeSectorClient()
+                )
             self.assertTrue(first["changed"])
             # 人为把市场全景回退到上一日，而 RPS 已是截止日：下一次必须重跑并补齐全景，不能直接跳过。
             write_json(data_dir / PANORAMA_PATH, baseline)

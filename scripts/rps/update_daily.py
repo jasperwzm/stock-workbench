@@ -20,12 +20,20 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from scripts.data.http import HttpClient
 from scripts.market.panorama import (
     PANORAMA_PATH,
     PanoramaValidationError,
     append_panorama_snapshot,
     validate_panorama_snapshot,
     write_panorama_snapshot,
+)
+from scripts.market.sector_heatmap import (
+    SECTOR_HEATMAP_PATH,
+    build_sector_heatmap_snapshot,
+    current_sector_heatmap,
+    validate_sector_heatmap_snapshot,
+    write_sector_heatmap_snapshot,
 )
 from scripts.market.parquet import ParquetEngine, default_engine
 from scripts.market.store import (
@@ -93,6 +101,13 @@ def _panorama_is_current(path: Path, cutoff: str) -> bool:
     except (ValueError, OSError):
         return False
     return str(payload.get("date")) == cutoff
+
+
+def _sector_heatmap_is_current(path: Path, cutoff: str) -> bool:
+    try:
+        return current_sector_heatmap(path, cutoff) is not None
+    except (ValueError, OSError):
+        return False
 
 
 def _resolve_store(store: Optional[MarketStore], cloud_mode: str) -> Optional[MarketStore]:
@@ -180,6 +195,7 @@ def _run_cloud(
     min_coverage: float,
     window_days: int,
     qfq_refresh_days: int,
+    sector_client: Optional[Any] = None,
 ) -> Dict[str, Any]:
     meta = load_meta(store)
     calendar = _calendar_from_index(index_path)
@@ -234,7 +250,20 @@ def _run_cloud(
         fetched_at=snapshot["fetchedAt"],
     )
 
-    # 校验通过后才生成并上传 R2 对象，最后才把 RPS / 市场全景快照写到仓库工作区。
+    # 板块热力图是独立外部接口抓取的当日截面；先抓取校验，失败则不写 R2、不写任何快照。
+    sector_path = data_dir / SECTOR_HEATMAP_PATH
+    sector_snapshot: Optional[Dict[str, Any]] = None
+    sector_changed = False
+    if not _sector_heatmap_is_current(sector_path, cutoff):
+        sector_snapshot = build_sector_heatmap_snapshot(
+            sector_client or HttpClient(),
+            date=cutoff,
+            fetched_at=str(snapshot["fetchedAt"]),
+        )
+        validate_sector_heatmap_snapshot(sector_snapshot, max_date=cutoff)
+        sector_changed = True
+
+    # 校验通过后才生成并上传 R2 对象，最后才把 RPS / 市场全景 / 板块热力图快照写到仓库工作区。
     built = build_market_artifacts_from_cache(
         cache,
         calendar=calendar,
@@ -257,12 +286,20 @@ def _run_cloud(
             manifest_path=data_dir / "manifest.json",
             update_manifest=True,
         )
+    if sector_changed and sector_snapshot is not None:
+        write_sector_heatmap_snapshot(
+            sector_snapshot,
+            output_path=sector_path,
+            manifest_path=data_dir / "manifest.json",
+            update_manifest=True,
+        )
     return {
         "changed": True,
         "date": cutoff,
         "message": _snapshot_message(snapshot, cutoff),
         "market": built["meta"],
         "panoramaChanged": panorama_changed,
+        "sectorHeatmapChanged": sector_changed,
     }
 
 
@@ -280,6 +317,7 @@ def run_daily_update(
     cloud_mode: str = "auto",
     window_days: int = WINDOW_TRADING_DAYS,
     qfq_refresh_days: int = 14,
+    sector_client: Optional[Any] = None,
 ) -> Dict[str, Any]:
     index_path = data_dir / "screener" / "sh000001.json"
     cutoff = _cutoff_from_index(index_path)
@@ -290,7 +328,10 @@ def run_daily_update(
     panorama_current = resolved_store is None or _panorama_is_current(
         data_dir / PANORAMA_PATH, cutoff
     )
-    if _existing_is_current(rps_path, cutoff) and panorama_current:
+    sector_current = resolved_store is None or _sector_heatmap_is_current(
+        data_dir / SECTOR_HEATMAP_PATH, cutoff
+    )
+    if _existing_is_current(rps_path, cutoff) and panorama_current and sector_current:
         return {"changed": False, "date": cutoff, "message": f"已有 {cutoff} 数据"}
     start = _add_days(cutoff, -start_days)
 
@@ -331,6 +372,7 @@ def run_daily_update(
             min_coverage=min_coverage,
             window_days=window_days,
             qfq_refresh_days=qfq_refresh_days,
+            sector_client=sector_client,
         )
 
     if cache_dir is not None:

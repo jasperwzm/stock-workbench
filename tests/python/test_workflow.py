@@ -95,11 +95,13 @@ class UpdateDataWorkflowTests(unittest.TestCase):
             "data/snapshots/fear-greed.json",
             "data/snapshots/rps.json",
             "data/snapshots/panorama.json",
+            "data/snapshots/sector-heatmap.json",
             "data/snapshots/manifest.json",
         )
         for path in allowed:
             self.assertIn(f"'{path}'", text)
         self.assertIn("市场全景", text)
+        self.assertIn("板块热力图", text)
         self.assertIn("git status --porcelain -uall", text)
         self.assertIn("git diff --cached --name-only", text)
         self.assertIn("check_only_allowed_paths", text)
