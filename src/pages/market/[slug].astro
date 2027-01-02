@@ -8,6 +8,7 @@ import SentimentCharts from '../../islands/SentimentCharts';
 import FearGreedChart from '../../islands/FearGreedChart';
 import PanoramaCharts from '../../islands/PanoramaCharts';
 import RpsTable from '../../islands/RpsTable';
+import SectorHeatmap from '../../islands/SectorHeatmap';
 import { MARKET_PANELS } from '../../lib/market-panels';
 import { fmtCount, latestSentiment, limitRatioLabel, parseSentimentRows } from '../../lib/sentiment';
 import {
@@ -24,6 +25,7 @@ import manifest from '../../../data/snapshots/manifest.json';
 import fearGreed from '../../../data/snapshots/fear-greed.json';
 import sentimentRaw from '../../../data/snapshots/sentiment.json';
 import panoramaRaw from '../../../data/snapshots/panorama.json';
+import sectorHeatmapRaw from '../../../data/snapshots/sector-heatmap.json';
 
 export function getStaticPaths() {
   return MARKET_PANELS.map((panel) => ({ params: { slug: panel.slug }, props: { panel } }));
@@ -294,6 +296,21 @@ const medianToneClass =
             <PanoramaCharts client:load cutoff={panorama.date} />
           </section>
         </>
+      )
+    }
+
+    {
+      panel.slug === 'sector-heatmap' && (
+        <section class="mt-[2.3rem]" aria-labelledby="sector-live-title">
+          <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-[0.35rem] border-b border-line pb-2">
+            <h2 id="sector-live-title" class="text-[1.35rem]">板块热力图</h2>
+            <p class="text-[0.82rem] text-muted">最新交易日 · 盘后日频</p>
+          </div>
+          <SectorHeatmap client:load cutoff={sectorHeatmapRaw.date} />
+          <p class="mt-[0.9rem] text-[0.74rem] leading-[1.75] text-faint">
+            来源：{sectorHeatmapRaw.source} · 数据日期：{sectorHeatmapRaw.date} · 面积 = {sectorHeatmapRaw.method.areaLabel} · 颜色 = 所选周期涨跌幅（红涨绿跌）· 概念板块成员重叠，成交额不与全市场总额对账
+          </p>
+        </section>
       )
     }
 

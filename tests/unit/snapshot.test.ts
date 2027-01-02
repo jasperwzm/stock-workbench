@@ -3,11 +3,13 @@ import manifest from '../../data/snapshots/manifest.json';
 import fearGreed from '../../data/snapshots/fear-greed.json';
 import panorama from '../../data/snapshots/panorama.json';
 import rps from '../../data/snapshots/rps.json';
+import sectorHeatmap from '../../data/snapshots/sector-heatmap.json';
 import sentiment from '../../data/snapshots/sentiment.json';
 import sh from '../../data/snapshots/screener/sh000001.json';
 import sz from '../../data/snapshots/screener/sz399006.json';
 import { latestSentiment, parseSentimentRows } from '../../src/lib/sentiment';
 import { parseRpsSnapshot } from '../../src/lib/rps';
+import { parseSectorHeatmapSnapshot } from '../../src/lib/sector-heatmap';
 import {
   PANORAMA_COLUMNS,
   PANORAMA_METRIC_COLUMNS,
@@ -51,7 +53,7 @@ describe('数据快照', () => {
   });
 
   it('快照与 manifest 带 source / asOf / fetchedAt 元数据', () => {
-    for (const payload of [sh, sz, sentiment, fearGreed, panorama]) {
+    for (const payload of [sh, sz, sentiment, fearGreed, panorama, sectorHeatmap]) {
       expect(payload.source).toBeTruthy();
       expect(payload.asOf).toBe(cutoff);
       expect(payload.fetchedAt).toBeTruthy();
@@ -153,6 +155,54 @@ describe('数据快照', () => {
     expect(manifestEntry?.kind).toBe('rps-daily');
     expect(manifestEntry?.date).toBe(cutoff);
     expect(manifestEntry?.rowCount).toBe(rps.rankedCount);
+  });
+
+  it('板块热力图快照：三组板块计数、字段范围与 manifest 一致', () => {
+    expect(sectorHeatmap.kind).toBe('sector-heatmap');
+    expect(sectorHeatmap.date).toBe(cutoff);
+    expect(sectorHeatmap.asOf).toBe(cutoff);
+    expect(sectorHeatmap.fetchedAt).toBeTruthy();
+    expect(sectorHeatmap.source).toBeTruthy();
+    expect(sectorHeatmap.scope).toBeTruthy();
+    expect(sectorHeatmap.method.version).toBe('sector-heatmap-v1');
+    expect(sectorHeatmap.method.area).toBe('amount');
+    expect(sectorHeatmap.counts).toEqual({
+      industries: sectorHeatmap.industries.length,
+      industries2: sectorHeatmap.industries2.length,
+      concepts: sectorHeatmap.concepts.length,
+    });
+    expect(sectorHeatmap.counts.industries).toBeGreaterThanOrEqual(30);
+    expect(sectorHeatmap.counts.industries2).toBeGreaterThanOrEqual(100);
+    expect(sectorHeatmap.counts.concepts).toBeGreaterThanOrEqual(700);
+    const parsed = parseSectorHeatmapSnapshot(sectorHeatmap);
+    expect(parsed).not.toBeNull();
+    for (const boards of [sectorHeatmap.industries, sectorHeatmap.industries2, sectorHeatmap.concepts]) {
+      const codes = new Set<string>();
+      for (const board of boards) {
+        expect(board.code).toBeTruthy();
+        expect(board.name).toBeTruthy();
+        expect(codes.has(board.code)).toBe(false);
+        codes.add(board.code);
+        for (const key of ['changePct', 'chg5dPct', 'chg20dPct', 'chgYtdPct'] as const) {
+          expect(board[key] === null || Number.isFinite(board[key])).toBe(true);
+        }
+        expect(board.amount === null || board.amount >= 0).toBe(true);
+        expect(board.totalCount === null || (Number.isInteger(board.totalCount) && board.totalCount >= 0)).toBe(true);
+        expect(
+          board.upCount === null ||
+            board.totalCount === null ||
+            (board.upCount >= 0 && board.upCount <= board.totalCount),
+        ).toBe(true);
+      }
+    }
+    expect(sectorHeatmap.industries.some((board) => board.amount !== null && board.amount > 0)).toBe(true);
+    expect(sectorHeatmap.industries.some((board) => board.leader !== null)).toBe(true);
+    const manifestEntry = manifest.files.find((file) => file.path === 'sector-heatmap.json');
+    expect(manifestEntry?.kind).toBe('sector-heatmap');
+    expect(manifestEntry?.date).toBe(cutoff);
+    expect(manifestEntry?.rowCount).toBe(
+      sectorHeatmap.counts.industries + sectorHeatmap.counts.industries2 + sectorHeatmap.counts.concepts,
+    );
   });
 
   it('市场全景快照：历史列顺序、日期递增、latest 与末行一致', () => {

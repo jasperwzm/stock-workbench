@@ -2,7 +2,7 @@
 
 > 数据随站点发布，页面显示的「数据截止」来自快照元数据。
 > 阶段一一期生成脚本：`scripts/snapshots/build_snapshots.py --source <a-stock-data 日线目录>`。
-> 阶段二自动取数脚本：`python3 -m scripts.data.update_snapshots --slot 1630` / `--slot 1830`（主备源切换、校验失败不覆盖旧快照、原始响应 `--raw-dir` 留档）；RPS 与市场全景图快照由 `python3 -m scripts.rps.update_daily --slot 1630|1830 --store r2` 在指数 / 广度更新后生成（先校验候选，再写 R2，最后写仓库快照）；GitHub Actions 工作流：`.github/workflows/update-data.yml`（手动 / 兜底定时；2C-3 起由 Cloudflare Cron 派发）。
+> 阶段二自动取数脚本：`python3 -m scripts.data.update_snapshots --slot 1630` / `--slot 1830`（主备源切换、校验失败不覆盖旧快照、原始响应 `--raw-dir` 留档）；RPS、市场全景图与板块热力图快照由 `python3 -m scripts.rps.update_daily --slot 1630|1830 --store r2` 在指数 / 广度更新后生成（先校验候选，再写 R2，最后写仓库快照；板块热力图单独抓取腾讯板块榜并校验）；GitHub Actions 工作流：`.github/workflows/update-data.yml`（手动 / 兜底定时；2C-3 起由 Cloudflare Cron 派发）。
 > 全市场日 K 云端存储：`scripts/market/`（Cloudflare R2 独立行情桶 `stock-workbench-market-data`，Parquet 分片 + DuckDB 读写）；本机缓存脚本 `python3 -m scripts.rps.fetch_kline`（首次全量 / `--incremental` 增量 / `--refresh` 全量刷新）默认写 `.cache/a-stock/`（已 gitignore，不进仓库），可用 `python3 -m scripts.market.bootstrap` 一次性上传到 R2；市场全景历史由 `python3 -m scripts.market.panorama backfill` 从全量缓存一次性生成，之后每日只追加截止日一行。
 
 ## 文件
@@ -15,6 +15,7 @@
 | `data/snapshots/fear-greed.json` | 自建 A 股情绪指数 最新值 + 每日历史 `history` | 4,066 | 2010-04-02 → 2026-12-31 |
 | `data/snapshots/rps.json` | 全市场个股 RPS 速览（最新交易日截面） | 5,580 | 2026-12-31 → 2026-12-31 |
 | `data/snapshots/panorama.json` | 市场全景图（每日宽度 / 涨跌 / 新高新低 / 成交额） | 4,128 | 2010-01-04 → 2026-12-31 |
+| `data/snapshots/sector-heatmap.json` | 板块热力图（申万一级 31 / 申万二级 124 / 概念 811，最新交易日截面） | 966 | 2026-12-31 → 2026-12-31 |
 | `data/snapshots/manifest.json` | 截止日、生成日、文件清单、口径定义 | — | — |
 
 ## 筛选台指数快照
@@ -91,6 +92,19 @@
   - 全历史 2% / 98% 分位 = 截至数据截止日的全部有效 `amountTop1Share` 样本按线性插值计算；历史分位 = 截止日值在全部有效样本中 `≤ 当前值` 的占比（0–100）。
 - 2026-12-31 最新读数：站上 MA20 / 60 / 120 / 250 占比为 28.6% / 23.3% / 18.4% / 12.0%，上涨家数占比 85.3%，中位数涨幅 +1.61%，250 日新高 / 新低 42 / 134 家，全市场成交额 1.3184 万亿元（250 日均值 2.3109 万亿元，较均值 -42.9%，缩量），成交额前 1% / 10% 占比 17.9% / 59.0%；拥挤度 250 日滚动中位数 20.1%，全历史 2% / 98% 分位 8.7% / 23.6%，当前处于全历史 77% 分位。
 
+## 板块热力图快照（sector-heatmap.json）
+
+- 范围：腾讯证券板块榜单的申万一级行业（31 个）、申万二级行业（124 个）与概念板块（811 个）；2026-12-31 快照共 966 个板块（`rowCount` = 三组条数之和）。行业分类是腾讯采用的申万口径，与东财行业板块不是同一套。
+- 字段：`schemaVersion`（1）、`kind`（`sector-heatmap`）、`date`、`asOf`（与 `date` 一致）、`fetchedAt`、`source`、`scope`、`method`（`version` / `area` / `areaLabel` / `areaUnit` / `periods` / `industryTaxonomy` / `note`）、`counts`（三组条数）、`industries` / `industries2` / `concepts`（三组板块数组）。每个板块条目含 `code`、`name`、`changePct`、`chg5dPct`、`chg20dPct`、`chgYtdPct`、`amount`、`marketCap`、`floatMarketCap`、`turnoverRate`、`upCount`、`totalCount`、`leader`（`code` / `name` / `changePct`）; 缺失字段记 `null`，不补造 0。
+- 口径（`sector-heatmap-v1`）：
+  - 面积 = 板块当日成交额（腾讯 `turnover`，原始单位万元，快照统一换算为元）；`marketCap` / `floatMarketCap` 原始单位亿元，同样换算为元。
+  - 颜色 = 所选周期涨跌幅（`zdf` / `zdf_d5` / `zdf_d20` / `zdf_y`，对应 `changePct` / `chg5dPct` / `chg20dPct` / `chgYtdPct`），红涨绿跌。页面按周期对称截断：当日 ±5%、近 5 日 ±10%、近 20 日 ±15%、今年以来 ±30%，超出端点取端点色，0 与缺失值为中性灰。
+  - 概念板块成分股彼此重叠，同一只股票会出现在多个概念中，因此概念成交额直接相加会大于全市场成交额，不与市场总额对账；成交额与涨跌幅只用于板块间相对比较。
+  - 截止日跟随站内上证日线快照最后一天（腾讯板块榜接口不返回交易日期）；快照只保存最新交易日截面，不保存历史序列。
+- 生成与更新：`python3 -m scripts.market.sector_heatmap` 可独立抓取、校验并写盘；云端 `scripts/rps/update_daily.py --store r2` 在上证日线确认盘后数据后、写 R2 与 RPS / 市场全景快照前抓取并校验板块热力图候选。抓取或校验失败时整批失败，不写 R2、不覆盖旧 `sector-heatmap.json` / `rps.json` / `panorama.json`，页面继续显示旧截止日数据。已有截止日快照且校验通过时幂等跳过，不联网重抓。
+- 校验：`validate_sector_heatmap_snapshot` 检查 `schemaVersion` / `kind` / `date` 与 `asOf`、三组非空且 `counts` 与条数一致、板块 `code` 唯一、数值字段有限非负、`upCount <= totalCount` 等；翻页抓取相邻页重叠 20%，按 `code` 去重并校验条数等于来源 `total`，最多重试 4 遍。
+- 页面读取公开的 `data/snapshots/sector-heatmap.json`，提供申万一级 / 申万二级 / 概念切换与当日 / 近 5 日 / 近 20 日 / 今年以来周期切换；矩形树图色块内写涨跌幅 + 板块名，悬停或点按查看四个周期涨跌幅、成交额、市值、换手率、上涨 / 总家数与领涨股；点击色块放大、点图内面包屑返回，切换分组 / 周期不重新取数，缺值显示「—」。
+
 ## 全市场日 K 云端存储（R2）
 
 - 独立桶 `stock-workbench-market-data`（保持私有，不绑定 Worker、不公开访问）；独立 S3 API Token 与 Actions Secrets `MARKET_R2_ACCOUNT_ID` / `MARKET_R2_ACCESS_KEY_ID` / `MARKET_R2_SECRET_ACCESS_KEY` / `MARKET_R2_BUCKET_NAME`，不与备份桶 `stock-workbench-backups` 混用。
@@ -106,7 +120,7 @@ meta/latest.json            截止日、来源、分区统计、窗口统计、�
 
 - 列类型：`code` / `date` 为字符串（日期 `YYYY-MM-DD`），价格 / 成交量 / 成交额为双精度数值，缺失保留 `null` 不编造 0；Parquet 按 `code, date` 排序，ZSTD 压缩，可被 DuckDB `read_parquet` 直接查询。
 - 一次性导入：`python3 -m scripts.market.bootstrap` 把本机 `.cache/a-stock/` 的 universe / raw / qfq 转成按年份分片的 Parquet 上传，并生成 `window/qfq-latest.parquet`（最近 `--window-days` 个市场交易日，默认 320）与 `meta/latest.json`。
-- 每日同步（`update-data.yml`）：从 R2 恢复清单 / 前复权窗口 / 当年 raw 分片到临时缓存 → 抓取增量（raw 与 qfq 都只补近期，除权除息触发前复权回补）→ 校验 RPS 覆盖率达到门槛并生成市场全景候选追加行 → 生成新的 raw 当年分片、qfq 当年分片、window、universe、meta 并上传（meta 最后写）→ 最后写 `data/snapshots/rps.json`、`data/snapshots/panorama.json` 与 manifest。任一抓取 / 校验失败时不写 R2、不覆盖旧快照；`--slot 1630` 覆盖不足退出 0 等待 18:30。
+- 每日同步（`update-data.yml`）：从 R2 恢复清单 / 前复权窗口 / 当年 raw 分片到临时缓存 → 抓取增量（raw 与 qfq 都只补近期，除权除息触发前复权回补）→ 抓取并校验板块热力图候选 → 校验 RPS 覆盖率达到门槛并生成市场全景候选追加行 → 生成新的 raw 当年分片、qfq 当年分片、window、universe、meta 并上传（meta 最后写）→ 最后写 `data/snapshots/rps.json`、`data/snapshots/panorama.json`、`data/snapshots/sector-heatmap.json` 与 manifest。任一抓取 / 校验失败时不写 R2、不覆盖旧快照；`--slot 1630` 覆盖不足退出 0 等待 18:30。
 - 口径说明：前复权价格在除权除息后会整体重算，因此 `kline/qfq/YYYY.parquet` 为 bootstrap 快照且每日只重写当年分片；RPS 使用每日重写的 `window/qfq-latest.parquet`。历史回测需要复权价时，应以 raw 历史 + 复权口径或按需重建 qfq 分片为准，不要把旧年份 qfq 分片当成永远不变的复权序列。
 - `meta/latest.json` 关键字段：`schemaVersion`（1）、`kind`（`market-data`）、`asOf`、`updatedAt`、`source`、`scope`、`windowTradingDays`、`universe`（key / count / fetchedAt / source）、`window`（key / requestedTradingDays / rowCount / symbolCount / dateCount / start / end / bytes）、`raw` / `qfq`（partitionBy / totalRows / partitions[]，每个分片含 year / key / rowCount / symbolCount / dateCount / start / end / bytes）、`sources`（每只股票 raw / qfq 来源，用于保留同花顺 / 腾讯 ST 兜底选择）、`lastSync`（mode / cutoff / at / fetchedAt）。
 
@@ -114,6 +128,6 @@ meta/latest.json            截止日、来源、分区统计、窗口统计、�
 
 `tests/unit/snapshot.test.ts` 与 `tests/unit/indicators.test.ts` 校验行数、首尾日期、来源分段、字段完整性；`validateSnapshot()` 会拦住非递增日期、缺 close、rowCount 不符等情况。
 
-阶段二数据管道的离线测试（不连外网）：`python3 -m unittest discover -s tests/python -v`（兼容 pytest），fixture 在 `tests/fixtures/datasource/`；RPS 管道离线测试见 `tests/python/test_rps.py`，市场全景离线测试见 `tests/python/test_panorama.py`（含合成缓存指标、追加幂等、校验失败不覆盖原文件）。`scripts/data/update_snapshots.py` 在任一数据集抓取 / 校验 / 计算失败时整批不写盘、退出码 1，旧快照与旧截止日保留；`--slot 1630` 允许上游尚未发布当日数据（退出码 0，18:30 再补），`--slot 1830` 仍未发布则失败。
+阶段二数据管道的离线测试（不连外网）：`python3 -m unittest discover -s tests/python -v`（兼容 pytest），fixture 在 `tests/fixtures/datasource/`；RPS 管道离线测试见 `tests/python/test_rps.py`，市场全景离线测试见 `tests/python/test_panorama.py`（含合成缓存指标、追加幂等、校验失败不覆盖原文件），板块热力图离线测试见 `tests/python/test_sector_heatmap.py` 与 `tests/unit/sector-heatmap.test.ts`（解析、红涨绿跌色阶、矩形树图配置、分页去重、校验失败不覆盖旧快照、云端失败不写 R2）。`scripts/data/update_snapshots.py` 在任一数据集抓取 / 校验 / 计算失败时整批不写盘、退出码 1，旧快照与旧截止日保留；`--slot 1630` 允许上游尚未发布当日数据（退出码 0，18:30 再补），`--slot 1830` 仍未发布则失败。
 
-自动更新 workflow（`.github/workflows/update-data.yml`）：`workflow_dispatch` 手动 / Cloudflare Cron 派发传 `slot=1630|1830`；`schedule` 08:30 / 10:30 UTC（16:30 / 18:30 Asia/Shanghai）周一至周五兜底，节假日由交易日探针判定。抓取 / 校验失败时退出码非 0、不提交、不覆盖旧快照；成功后只允许提交本目录 7 份快照 / 元数据文件，推送前重新 `git fetch origin main` 对齐并在冲突时重跑（普通 push，不 force-push）；因默认 `GITHUB_TOKEN` 推送不触发下游 `push` workflow，提交后显式 `workflow_dispatch` 派发 `deploy.yml` 发布页面。工作流在 `update_snapshots` 之后运行 `python3 -m scripts.rps.update_daily --slot "$SLOT" --store r2`，RPS 或市场全景失败时整批不提交、不覆盖旧快照。原始响应只写 runner 临时目录（`--raw-dir ${{ runner.temp }}/raw`），不进仓库。
+自动更新 workflow（`.github/workflows/update-data.yml`）：`workflow_dispatch` 手动 / Cloudflare Cron 派发传 `slot=1630|1830`；`schedule` 08:30 / 10:30 UTC（16:30 / 18:30 Asia/Shanghai）周一至周五兜底，节假日由交易日探针判定。抓取 / 校验失败时退出码非 0、不提交、不覆盖旧快照；成功后只允许提交本目录 8 份快照 / 元数据文件（7 份数据快照 + `manifest.json`），推送前重新 `git fetch origin main` 对齐并在冲突时重跑（普通 push，不 force-push）；因默认 `GITHUB_TOKEN` 推送不触发下游 `push` workflow，提交后显式 `workflow_dispatch` 派发 `deploy.yml` 发布页面。工作流在 `update_snapshots` 之后运行 `python3 -m scripts.rps.update_daily --slot "$SLOT" --store r2`，RPS、市场全景或板块热力图失败时整批不提交、不覆盖旧快照。原始响应只写 runner 临时目录（`--raw-dir ${{ runner.temp }}/raw`），不进仓库。

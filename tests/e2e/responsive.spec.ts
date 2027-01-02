@@ -8,6 +8,7 @@ const PATHS = [
   '/market/sentiment/',
   '/market/rps/',
   '/market/panorama/',
+  '/market/sector-heatmap/',
   '/market/valuation/',
   '/review/',
   '/review/2026-12-25/',

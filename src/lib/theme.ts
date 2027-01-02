@@ -24,6 +24,7 @@ export interface ChartPalette {
   surface: string;
   up: string;
   down: string;
+  neutral: string;
   seriesSh: string;
   seriesSz: string;
   seriesMixed: string;
@@ -39,6 +40,7 @@ export const CHART_PALETTES: Record<Theme, ChartPalette> = {
     surface: '#fbfcfd',
     up: '#ff0000',
     down: '#008000',
+    neutral: '#d9dde4',
     seriesSh: '#101217',
     seriesSz: '#5d6470',
     seriesMixed: '#8a9099',
@@ -52,6 +54,7 @@ export const CHART_PALETTES: Record<Theme, ChartPalette> = {
     surface: '#161a21',
     up: '#ff0000',
     down: '#008000',
+    neutral: '#343c49',
     seriesSh: '#edeff3',
     seriesSz: '#aeb4be',
     seriesMixed: '#767d88',

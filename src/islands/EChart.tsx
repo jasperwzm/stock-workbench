@@ -58,7 +58,11 @@ export default function EChart({
           chartRef.current = chart;
           chart.setOption(optionRef.current);
           onReadyRef.current?.(chart);
-          ro = new ResizeObserver(() => chart?.resize());
+          ro = new ResizeObserver(() => {
+            // 容器尺寸变化（如横竖屏切换）时先收起提示，避免旧坐标的浮层把页面撑出横向溢出。
+            chart?.dispatchAction({ type: 'hideTip' });
+            chart?.resize();
+          });
           ro.observe(el);
         })
         .catch(() => {

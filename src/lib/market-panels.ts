@@ -2,6 +2,7 @@ import manifest from '../../data/snapshots/manifest.json';
 import fearGreed from '../../data/snapshots/fear-greed.json';
 import panorama from '../../data/snapshots/panorama.json';
 import rps from '../../data/snapshots/rps.json';
+import sectorHeatmap from '../../data/snapshots/sector-heatmap.json';
 
 export type PanelStatus = 'live' | 'placeholder';
 
@@ -168,43 +169,45 @@ export const MARKET_PANELS: MarketPanel[] = [
     order: 4,
     slug: 'sector-heatmap',
     name: '板块热力图',
-    tagline: '一张矩形树图，一眼看当天的行业 / 概念板块格局。',
-    status: 'placeholder',
-    statusLabel: '说明占位',
+    tagline: '一张矩形树图，一眼看当天行业与概念板块的涨跌格局。',
+    status: 'live',
+    statusLabel: '已上数据',
     intro:
-      '用矩形树图一屏看全行业与概念板块：色块面积代表板块权重，颜色代表涨跌幅。计划做成复盘时一眼看当天板块格局的入口，一期先说明准备看什么、计划放哪些图表。',
+      '用矩形树图一屏看行业与概念板块：色块面积代表板块当日成交额，颜色代表所选周期的涨跌幅（红涨绿跌）。支持切换申万一级 / 申万二级 / 概念，以及当日 / 近 5 日 / 近 20 日 / 今年以来，用来复盘当天板块强弱与资金聚集方向。',
     readings: [
       {
         title: '面积与颜色',
-        text: '矩形树图的面积计划按板块权重（口径待定：成交额 / 市值 / 等权）；颜色按涨跌幅（红涨绿跌）。色块里直接写涨跌幅 + 板块名。',
+        text: '矩形面积 = 板块当日成交额（腾讯板块榜 turnover，快照折算为元）；颜色 = 所选周期涨跌幅，红涨绿跌。颜色按周期对称截断：当日 ±5%、近 5 日 ±10%、近 20 日 ±15%、今年以来 ±30%，超出端点按端点色显示。色块内直接写涨跌幅与板块名。',
       },
       {
         title: '行业与概念',
-        text: '行业和概念两个口径都要做，可切换；行业分类用东财 / 申万 / 同花顺哪一套待定。',
+        text: `行业使用腾讯板块榜的申万一级（${sectorHeatmap.counts.industries} 个）与申万二级（${sectorHeatmap.counts.industries2} 个）分类，并不是东财行业板块；概念使用同一榜单的概念板块（${sectorHeatmap.counts.concepts} 个）。概念板块成分股彼此重叠，同一只股票会出现在多个概念中，因此概念成交额直接相加会大于全市场成交额，不与市场总额对账。`,
       },
       {
         title: '时间周期',
-        text: '计划支持切换当日 / 近 5 日 / 近 20 日 / 今年以来，具体周期范围待定。',
-      },
-    ],
-    plans: [
-      {
-        title: '图表',
-        items: [
-          '矩形树图：面积 = 板块权重（待定），颜色 = 涨跌幅（红涨绿跌），色块内写涨跌幅 + 板块名。',
-          '悬停提示（板块名、涨跌幅等）；行业 / 概念切换。',
-          '可选时间周期：当日 / 近 5 日 / 近 20 日 / 今年以来（待定）。',
-          '手机可看：双指缩放 / 横向滑动。',
-        ],
+        text: '当日 / 近 5 日 / 近 20 日 / 今年以来分别对应接口的 zdf / zdf_d5 / zdf_d20 / zdf_y，一次抓取同一截面，切换周期只换颜色，不重新取数、不改面积。',
       },
       {
-        title: '待定项',
-        items: ['面积按成交额、市值还是等权。', '行业分类用哪套；概念板块清单。'],
+        title: '悬停与放大',
+        text: '悬停或点按色块查看板块名、四个周期涨跌幅、成交额、流通市值 / 总市值、换手率、上涨家数 / 总家数和领涨股；点击色块可放大查看，点击图内面包屑返回全图。手机窄屏下图表随容器自适应，不需要横向滑动；缺失值显示「—」，不补造 0。',
       },
     ],
-    methods: ['口径待定，暂未接入。', '已调研的候选来源（未接入）：a-stock-data / 东财行业与概念涨跌幅、资金流。'],
-    source: '待定（一期未接入）',
-    cutoff: '—',
+    plans: [],
+    methods: [
+      `范围：腾讯证券板块榜单的申万一级（${sectorHeatmap.counts.industries} 个）、申万二级（${sectorHeatmap.counts.industries2} 个）与概念板块（${sectorHeatmap.counts.concepts} 个）；行业分类为腾讯采用的申万口径，与东财行业板块不是同一套。`,
+      '面积：板块当日成交额（接口单位万元，快照统一换算为元）；概念板块成员重叠，成交额重复计入，不与全市场成交额对账。',
+      '颜色：当日 / 近 5 日 / 近 20 日 / 今年以来涨跌幅（接口 zdf / zdf_d5 / zdf_d20 / zdf_y），红涨绿跌；颜色按周期对称截断（当日 ±5%、近 5 日 ±10%、近 20 日 ±15%、今年以来 ±30%），超出端点取端点色。',
+      '涨跌家数记录上涨家数 / 总家数，领涨股为板块内涨幅最高个股；接口未返回的字段记 null，页面显示「—」，不补造 0。',
+      '快照只保存最新交易日截面，不保存历史序列；截止日跟随上证日线快照最后一天，自动更新在工作流确认盘后日线后抓取，抓取或校验失败不覆盖旧快照，页面继续显示旧截止日数据。',
+    ],
+    source: '腾讯证券板块榜单（申万一级 / 申万二级 / 概念）',
+    sourceUrl: 'https://stockapp.finance.qq.com/',
+    cutoff: sectorHeatmap.date,
+    updateMode: '自动更新 · 每个交易日盘后',
+    scopeNotes: [
+      '板块热力图为最新交易日截面，不做历史回放或区间收益曲线；点击色块放大只调整视图，不重新取数。',
+      '概念板块成分重叠，成交额与涨跌幅只用于板块间相对比较，不用于与全市场总额对账。',
+    ],
   },
   {
     order: 5,

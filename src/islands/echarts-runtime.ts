@@ -1,5 +1,5 @@
 import * as echarts from 'echarts/core';
-import { BarChart, LineChart } from 'echarts/charts';
+import { BarChart, LineChart, TreemapChart } from 'echarts/charts';
 import {
   AriaComponent,
   DataZoomComponent,
@@ -13,6 +13,7 @@ import type { EChartsType } from 'echarts/core';
 echarts.use([
   LineChart,
   BarChart,
+  TreemapChart,
   DataZoomComponent,
   GridComponent,
   TooltipComponent,

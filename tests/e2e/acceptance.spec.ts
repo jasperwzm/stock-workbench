@@ -42,6 +42,12 @@ const panoramaSnapshot = JSON.parse(
     rows: unknown[][];
   };
 };
+const sectorHeatmapSnapshot = JSON.parse(
+  fs.readFileSync(path.join(snapshotsDir, 'sector-heatmap.json'), 'utf8'),
+) as {
+  date: string;
+  counts: { industries: number; industries2: number; concepts: number };
+};
 const CUTOFF = manifest.dataCutoff;
 const latestSentiment = sentimentSnapshot.rows[sentimentSnapshot.rows.length - 1] as [
   string,
@@ -332,8 +338,8 @@ test('筛选台：年度满足天数图支持缩放、拖动与回到最新', as
 test('九个面板可打开 · 情绪面板有数据与范围切换（验收 4）', async ({ page }) => {
   await page.goto(`${BASE}/market/`, { waitUntil: 'networkidle' });
   await expect(page.locator('.panel-card')).toHaveCount(9);
-  await expect(page.locator('.panel-card .tag--live')).toHaveCount(4);
-  await expect(page.locator('.panel-card .tag--placeholder')).toHaveCount(5);
+  await expect(page.locator('.panel-card .tag--live')).toHaveCount(5);
+  await expect(page.locator('.panel-card .tag--placeholder')).toHaveCount(4);
   const names = await page.locator('.panel-card__name').allInnerTexts();
   expect(names).toEqual([
     '恐贪指数',
@@ -359,7 +365,6 @@ test('九个面板可打开 · 情绪面板有数据与范围切换（验收 4�
 
   for (const [slug, label] of [
     ['valuation', '指数估值表'],
-    ['sector-heatmap', '板块热力图'],
     ['temperature', '四市场温度计'],
     ['overall', '市场整体概况'],
     ['us', '美股面板'],
@@ -427,6 +432,65 @@ test('情绪面板：两张历史图共用时间范围并支持缩放、拖动',
   await expect(
     page.getByText('两张图共用同一可见区间', { exact: false }),
   ).toBeVisible();
+});
+
+test('板块热力图：行业 / 概念切换、周期切换与图例', async ({ page }) => {
+  await page.goto(`${BASE}/market/sector-heatmap/`, { waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { level: 1, name: '板块热力图' })).toBeVisible();
+  await expect(page.locator('.data-freshness')).toContainText(sectorHeatmapSnapshot.date);
+  await expect(page.locator('.placeholder-box')).toHaveCount(0);
+
+  const section = page.locator('section[aria-labelledby="sector-live-title"]');
+  await expect(section).toBeVisible();
+  const chart = page.locator('.echart');
+  await expect(chart).toHaveCount(1);
+  await expect(chart).toHaveAttribute(
+    'aria-label',
+    new RegExp(`申万一级板块热力图（当日，按当日成交额，红涨绿跌，共 ${sectorHeatmapSnapshot.counts.industries} 个板块）`),
+  );
+  const summary = page.locator('.sector-heatmap__summary');
+  await expect(summary).toContainText(`共 ${sectorHeatmapSnapshot.counts.industries} 个板块`);
+  await expect(section).toContainText('色块面积 = 当日成交额');
+  await expect(section).toContainText('跌 -5%');
+  await expect(section).toContainText('涨 +5%');
+
+  await page.getByRole('button', { name: '概念', exact: true }).click();
+  await expect(chart).toHaveAttribute(
+    'aria-label',
+    new RegExp(`概念板块热力图（当日，按当日成交额，红涨绿跌，共 ${sectorHeatmapSnapshot.counts.concepts} 个板块）`),
+  );
+  await expect(summary).toContainText(`共 ${sectorHeatmapSnapshot.counts.concepts} 个板块`);
+  await expect(page.getByRole('button', { name: '概念', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('button', { name: '近 20 日', exact: true }).click();
+  await expect(chart).toHaveAttribute('aria-label', /概念板块热力图（近 20 日，按当日成交额/);
+  await expect(section).toContainText('跌 -15%');
+  await expect(section).toContainText('涨 +15%');
+
+  await page.getByRole('button', { name: '申万二级', exact: true }).click();
+  await expect(chart).toHaveAttribute(
+    'aria-label',
+    new RegExp(`申万二级板块热力图（近 20 日，按当日成交额，红涨绿跌，共 ${sectorHeatmapSnapshot.counts.industries2} 个板块）`),
+  );
+  await expect(page.getByRole('button', { name: '申万二级', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(section).toContainText('点击色块可放大查看');
+
+  await chart.scrollIntoViewIfNeeded();
+  const canvas = page.locator('.echart canvas').first();
+  await expect(canvas).toBeVisible();
+  const canvasBox = await canvas.boundingBox();
+  expect(canvasBox).not.toBeNull();
+  await page.mouse.move(canvasBox!.x + canvasBox!.width * 0.2, canvasBox!.y + canvasBox!.height * 0.3);
+  await expect(chart).toContainText('近 20 日');
+  await expect(chart).toContainText('成交额');
+  await expect(chart).toContainText('领涨股');
+  await page.mouse.click(canvasBox!.x + canvasBox!.width * 0.2, canvasBox!.y + canvasBox!.height * 0.3);
+  await expect(canvas).toBeVisible();
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+    .toBe(true);
 });
 
 test('市场全景图：最新读数、五张历史图与范围切换', async ({ page }) => {
