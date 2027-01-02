@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   PANORAMA_COLUMNS,
+  amountDeviationPct,
   amountInYi,
+  amountRegimeLabel,
   amountVsAverage,
+  crowdingStats,
   filterPanoramaRows,
   fmtAmountAuto,
   fmtPct,
   fmtSignedNumber,
   fmtSignedPct,
   parsePanoramaSnapshot,
+  quantile,
+  rollingMedian,
   signedTone,
 } from '../../src/lib/panorama';
 
@@ -137,5 +142,49 @@ describe('市场全景展示工具', () => {
     expect(amountVsAverage(2e12, 1e12)).toBe('2.00×');
     expect(amountVsAverage(1e12, 0)).toBe('—');
     expect(amountVsAverage(null, 1e12)).toBe('—');
+  });
+
+  it('成交额偏离与放量 / 缩量判断', () => {
+    expect(amountDeviationPct(2e12, 1e12)).toBeCloseTo(100, 6);
+    expect(amountDeviationPct(5e11, 1e12)).toBeCloseTo(-50, 6);
+    expect(amountDeviationPct(1e12, 1e12)).toBe(0);
+    expect(amountDeviationPct(1e12, 0)).toBeNull();
+    expect(amountDeviationPct(null, 1e12)).toBeNull();
+    expect(amountRegimeLabel(2e12, 1e12)).toBe('放量');
+    expect(amountRegimeLabel(5e11, 1e12)).toBe('缩量');
+    expect(amountRegimeLabel(1e12, 1e12)).toBe('持平');
+    expect(amountRegimeLabel(1e12, 0)).toBe('—');
+  });
+
+  it('滚动中位数与线性插值分位数', () => {
+    expect(rollingMedian([1, 2, 3, 4, 5], 3)).toEqual([null, null, 2, 3, 4]);
+    expect(rollingMedian([1, 2, 3, 4, 5], 4)).toEqual([null, null, null, 2.5, 3.5]);
+    expect(rollingMedian([1, null, 3, 4, 5], 2)).toEqual([null, null, null, 3.5, 4.5]);
+    expect(rollingMedian([1, 2], 3)).toEqual([null, null]);
+    expect(rollingMedian([1, 2, 3], 0)).toEqual([null, null, null]);
+    expect(quantile([10, 20, 30, 40], 0.25)).toBeCloseTo(17.5, 6);
+    expect(quantile([1, null, 3], 0.5)).toBe(2);
+    expect(quantile([5], 0.98)).toBe(5);
+    expect(quantile([], 0.5)).toBeNull();
+  });
+
+  it('市场拥挤度派生统计', () => {
+    const rows = [10, 12, 20, 14, 16].map((value) => ({ amountTop1Share: value }));
+    const stats = crowdingStats(rows, 3);
+    expect(stats.current).toBe(16);
+    expect(stats.medianSeries).toEqual([null, null, 12, 14, 16]);
+    expect(stats.median250).toBe(16);
+    expect(stats.q02).toBeCloseTo(10.16, 6);
+    expect(stats.q98).toBeCloseTo(19.68, 6);
+    expect(stats.historicalPercentile).toBeCloseTo(80, 6);
+    expect(stats.sampleSize).toBe(5);
+
+    const empty = crowdingStats([{ amountTop1Share: null }]);
+    expect(empty.current).toBeNull();
+    expect(empty.median250).toBeNull();
+    expect(empty.q02).toBeNull();
+    expect(empty.q98).toBeNull();
+    expect(empty.historicalPercentile).toBeNull();
+    expect(empty.sampleSize).toBe(0);
   });
 });

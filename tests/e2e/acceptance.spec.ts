@@ -37,6 +37,10 @@ const panoramaSnapshot = JSON.parse(
     amountTop1Share: number;
     amountTop10Share: number;
   };
+  history: {
+    columns: string[];
+    rows: unknown[][];
+  };
 };
 const CUTOFF = manifest.dataCutoff;
 const latestSentiment = sentimentSnapshot.rows[sentimentSnapshot.rows.length - 1] as [
@@ -49,6 +53,21 @@ const latestSentiment = sentimentSnapshot.rows[sentimentSnapshot.rows.length - 1
   number,
 ];
 const fmt = (n: number) => new Intl.NumberFormat('zh-CN').format(n);
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function quantileLinear(values: number[], p: number): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const position = (sorted.length - 1) * p;
+  const lower = Math.floor(position);
+  const upper = Math.ceil(position);
+  if (lower === upper) return sorted[lower];
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
+}
 
 test('导航与首页（验收 2、6）', async ({ page }) => {
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
@@ -427,8 +446,45 @@ test('市场全景图：最新读数、五张历史图与范围切换', async ({
   await expect(snapshot).toContainText(fmt(latest.newLow250));
   await expect(snapshot).toContainText(`${latest.amountTop1Share.toFixed(1)}%`);
   await expect(snapshot).toContainText(`${latest.amountTop10Share.toFixed(1)}%`);
+  await expect(snapshot).toContainText('250 日中位数');
 
   await expect(page.locator('.echart')).toHaveCount(5);
+  await expect(page.locator('#panorama-crowding-title')).toBeVisible();
+
+  const historyColumns = panoramaSnapshot.history.columns;
+  const top1Index = historyColumns.indexOf('amountTop1Share');
+  const top10Index = historyColumns.indexOf('amountTop10Share');
+  const totalIndex = historyColumns.indexOf('totalAmount');
+  const maIndex = historyColumns.indexOf('amountMa250');
+  const historyRows = panoramaSnapshot.history.rows;
+  const top1Values = historyRows
+    .map((row) => Number(row[top1Index]))
+    .filter((value) => Number.isFinite(value));
+  const expectedMedian = median(top1Values.slice(-250));
+  const q02 = quantileLinear(top1Values, 0.02);
+  const q98 = quantileLinear(top1Values, 0.98);
+  const currentTop1 = top1Values[top1Values.length - 1];
+  const expectedPercentile =
+    (top1Values.filter((value) => value <= currentTop1).length / top1Values.length) * 100;
+  const lastRow = historyRows[historyRows.length - 1];
+  const lastTotal = Number(lastRow[totalIndex]);
+  const lastMa = Number(lastRow[maIndex]);
+  const expectedDeviation = (lastTotal / lastMa - 1) * 100;
+  const expectedRegime = expectedDeviation > 0 ? '放量' : expectedDeviation < 0 ? '缩量' : '持平';
+  const fmtOne = (value: number) => `${value.toFixed(1)}%`;
+  const signedOne = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)}%`;
+  const crowdingSummary = page.locator('.panorama-crowding-summary');
+  await expect(crowdingSummary).toContainText(signedOne(expectedDeviation));
+  await expect(crowdingSummary).toContainText(expectedRegime);
+  await expect(crowdingSummary).toContainText(fmtOne(latest.amountTop1Share));
+  await expect(crowdingSummary).toContainText(`250 日滚动中位数 ${fmtOne(expectedMedian)}`);
+  await expect(crowdingSummary).toContainText(fmtOne(q02));
+  await expect(crowdingSummary).toContainText(fmtOne(q98));
+  await expect(crowdingSummary).toContainText(`${expectedPercentile.toFixed(0)}% 分位`);
+  await expect(crowdingSummary).toContainText(fmtOne(Number(lastRow[top10Index])));
+
+  await expect(page.locator('.echart').nth(3)).toHaveAttribute('aria-label', /全市场成交额/);
+  await expect(page.locator('.echart').nth(4)).toHaveAttribute('aria-label', /市场拥挤度/);
   const hint = page.locator('.panorama-range__hint');
   await expect(hint).toContainText(`截至 ${CUTOFF}`);
   await expect(hint).toContainText('个交易日');

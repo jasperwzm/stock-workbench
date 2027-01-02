@@ -220,6 +220,117 @@ export function amountVsAverage(
   return `${(totalAmount / amountMa250).toFixed(2)}×`;
 }
 
+/** 成交额相对 250 日均值的偏离百分比：totalAmount / amountMa250 − 1。 */
+export function amountDeviationPct(
+  totalAmount: number | null | undefined,
+  amountMa250: number | null | undefined,
+): number | null {
+  if (!finite(totalAmount) || !finite(amountMa250) || amountMa250 <= 0) return null;
+  return (totalAmount / amountMa250 - 1) * 100;
+}
+
+/** 成交额相对 250 日均值是放量、缩量还是持平。 */
+export function amountRegimeLabel(
+  totalAmount: number | null | undefined,
+  amountMa250: number | null | undefined,
+): '放量' | '缩量' | '持平' | '—' {
+  const deviation = amountDeviationPct(totalAmount, amountMa250);
+  if (deviation === null) return '—';
+  if (deviation > 0) return '放量';
+  if (deviation < 0) return '缩量';
+  return '持平';
+}
+
+/** 近 N 个数据点的滚动中位数；窗口内任一点缺失则不计算，返回 null。 */
+export function rollingMedian(
+  values: ReadonlyArray<number | null | undefined>,
+  window: number,
+): Array<number | null> {
+  const result: Array<number | null> = new Array(values.length).fill(null);
+  const size = Math.trunc(window);
+  if (!Number.isFinite(size) || size <= 0 || values.length < size) return result;
+  for (let i = size - 1; i < values.length; i += 1) {
+    const slice: number[] = [];
+    let valid = true;
+    for (let j = i - size + 1; j <= i; j += 1) {
+      const value = values[j];
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        valid = false;
+        break;
+      }
+      slice.push(value);
+    }
+    if (!valid) continue;
+    slice.sort((a, b) => a - b);
+    const mid = Math.floor(slice.length / 2);
+    result[i] = slice.length % 2 === 1 ? slice[mid] : (slice[mid - 1] + slice[mid]) / 2;
+  }
+  return result;
+}
+
+function quantileSorted(sorted: number[], p: number): number | null {
+  if (sorted.length === 0) return null;
+  const clamped = Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : 0;
+  const position = (sorted.length - 1) * clamped;
+  const lower = Math.floor(position);
+  const upper = Math.ceil(position);
+  if (lower === upper) return sorted[lower];
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
+}
+
+/** 线性插值分位数；忽略 null / 非有限值，空序列返回 null。 */
+export function quantile(
+  values: ReadonlyArray<number | null | undefined>,
+  p: number,
+): number | null {
+  const sorted = values.filter(finite).sort((a, b) => a - b);
+  return quantileSorted(sorted, p);
+}
+
+export const CROWDING_WINDOW = 250;
+export const CROWDING_QUANTILE_LOW = 0.02;
+export const CROWDING_QUANTILE_HIGH = 0.98;
+
+export interface CrowdingStats {
+  current: number | null;
+  median250: number | null;
+  medianSeries: Array<number | null>;
+  q02: number | null;
+  q98: number | null;
+  /** 最新值在截至 cutoff 的全部历史样本中的百分位（0–100）。 */
+  historicalPercentile: number | null;
+  sampleSize: number;
+}
+
+/**
+ * 由快照派生的市场拥挤度：前 1% 成交额占比的 250 日滚动中位数、
+ * 截至 cutoff 的全历史 2% / 98% 分位与当前位置。不新增快照字段。
+ */
+export function crowdingStats(
+  rows: ReadonlyArray<Pick<PanoramaRow, 'amountTop1Share'>>,
+  window: number = CROWDING_WINDOW,
+): CrowdingStats {
+  const values = rows.map((row) => row.amountTop1Share);
+  const medianSeries = rollingMedian(values, window);
+  const current = values.length > 0 ? (values[values.length - 1] ?? null) : null;
+  const sorted = values.filter(finite).sort((a, b) => a - b);
+  const q02 = quantileSorted(sorted, CROWDING_QUANTILE_LOW);
+  const q98 = quantileSorted(sorted, CROWDING_QUANTILE_HIGH);
+  const historicalPercentile =
+    current !== null && sorted.length > 0
+      ? (sorted.filter((value) => value <= current).length / sorted.length) * 100
+      : null;
+  return {
+    current,
+    median250: medianSeries.length > 0 ? medianSeries[medianSeries.length - 1] : null,
+    medianSeries,
+    q02,
+    q98,
+    historicalPercentile,
+    sampleSize: sorted.length,
+  };
+}
+
 export function signedTone(value: number | null | undefined): 'up' | 'down' | 'flat' {
   if (!finite(value) || value === 0) return 'flat';
   return value > 0 ? 'up' : 'down';

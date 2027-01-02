@@ -11,7 +11,9 @@ import RpsTable from '../../islands/RpsTable';
 import { MARKET_PANELS } from '../../lib/market-panels';
 import { fmtCount, latestSentiment, limitRatioLabel, parseSentimentRows } from '../../lib/sentiment';
 import {
+  amountRegimeLabel,
   amountVsAverage,
+  crowdingStats,
   fmtAmountAuto,
   fmtPct,
   fmtSignedPct,
@@ -40,6 +42,7 @@ const maRows = panorama
       { label: 'MA250', value: panorama.latest.aboveMa250, sample: panorama.samples.ma250 },
     ]
   : [];
+const crowding = panorama ? crowdingStats(panorama.rows) : null;
 const medianTone = panorama ? signedTone(panorama.latest.medianReturn) : 'flat';
 const medianToneClass =
   medianTone === 'up' ? 'text-up' : medianTone === 'down' ? 'text-down' : 'text-ink';
@@ -266,13 +269,15 @@ const medianToneClass =
                 <dt class="text-[0.74rem] text-muted">全市场成交额</dt>
                 <dd class="mt-[0.2rem] font-mono text-[1.75rem] leading-[1.35] tabular-nums max-md:text-[1.45rem]">{fmtAmountAuto(panorama.latest.totalAmount)}</dd>
                 <p class="mt-[0.3rem] text-[0.72rem] text-muted">
-                  250 日均值 {fmtAmountAuto(panorama.latest.amountMa250)} · {amountVsAverage(panorama.latest.totalAmount, panorama.latest.amountMa250)}
+                  250 日均值 {fmtAmountAuto(panorama.latest.amountMa250)} · {amountVsAverage(panorama.latest.totalAmount, panorama.latest.amountMa250)}（{amountRegimeLabel(panorama.latest.totalAmount, panorama.latest.amountMa250)}）
                 </p>
               </div>
               <div class="snapshot-card border-l-2 border-l-line-soft bg-surface px-4 py-[0.9rem]">
-                <dt class="text-[0.74rem] text-muted">成交额前 1% 占比</dt>
+                <dt class="text-[0.74rem] text-muted">成交额前 1% 占比（拥挤度）</dt>
                 <dd class="mt-[0.2rem] font-mono text-[1.95rem] leading-[1.25] tabular-nums max-md:text-[1.6rem]">{fmtPct(panorama.latest.amountTop1Share)}</dd>
-                <p class="mt-[0.3rem] text-[0.72rem] text-muted">前 10% 占比 {fmtPct(panorama.latest.amountTop10Share)}</p>
+                <p class="mt-[0.3rem] text-[0.72rem] text-muted">
+                  前 10% 占比 {fmtPct(panorama.latest.amountTop10Share)} · 250 日中位数 {fmtPct(crowding?.median250)}
+                </p>
               </div>
             </dl>
 
